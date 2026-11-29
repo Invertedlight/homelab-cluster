@@ -2,7 +2,7 @@
 
 Last updated: 2026-11-08
 
-kube-prometheus-stack sends every firing alert to the Alertmanager receiver `sms` (an n8n webhook that texts). Planned work on one node, such as the skynet-wrk-04 battery swap, makes that node NotReady and then pages the follow-on alerts that a single down node produces.
+kube-prometheus-stack sends every firing alert to the Alertmanager receiver `sms` (`alertmanager-to-cursor-sms-routine-webhook`, a Cursor automation that texts; it is not n8n). Planned work on one node, such as the skynet-wrk-04 battery swap, makes that node NotReady and then pages the follow-on alerts that a single down node produces.
 
 Mark the node with the label `maintenance=true` before the work. Alertmanager then inhibits the alerts below. `group_by`, `group_wait`, `group_interval`, `repeat_interval`, and `send_resolved` are unchanged. With no node labeled, every alert is delivered as it is today.
 

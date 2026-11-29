@@ -1,4 +1,7 @@
 # Let James' n8n send iMessage replies through BlueBubbles on the Mac mini.
+# This policy is the n8n-command-router-to-bluebubbles-api egress path.
+# The object name is left as n8n-egress-bluebubbles so apply does not drop
+# and recreate the policy.
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:

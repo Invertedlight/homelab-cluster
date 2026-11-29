@@ -32,7 +32,7 @@
 # - cnpg-barman-plugin: waits on the CNPG operator, which is not listed yet,
 #   and its backups need object storage this cluster does not have.
 # - renovate: production token, and it opens pull requests against this repo.
-# - kjobs: production email-triage webhook Secret.
+# - kjobs: production kjobs-to-cursor-triage-routine-webhook Secret.
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 resources:

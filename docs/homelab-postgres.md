@@ -76,7 +76,7 @@ volume backups are not available. Backups are logical:
   `<db>.dump` (pg_dump custom format) per database, and `SHA256SUMS`. Each dump
   is verified with `pg_restore --list` before the directory is finalised.
 - Retention: 14 days. Recovery point objective is ~24 h (no PITR).
-- Alerts: PrometheusRule `homelab-postgres-backups` (Alertmanager -> BlueBubbles)
+- Alerts: PrometheusRule `homelab-postgres-backups` (Alertmanager -> alertmanager-to-cursor-sms-routine-webhook)
   and Grafana rules `homelab-postgres backup failed/stale` (Telegram).
 
 Manual run: `kubectl -n database create job --from=cronjob/homelab-postgres-backup manual-1`

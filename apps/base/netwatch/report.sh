@@ -1,6 +1,6 @@
 #!/bin/sh
 # Build the monthly outage report from the CSV and the open-outage state file,
-# then POST a short plain-text summary to the n8n SMS webhook.
+# then POST a short plain-text summary to the netwatch-to-cursor-report-routine-webhook (a Cursor automation, not n8n).
 set -eu
 
 SCRIPT_DIR=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)

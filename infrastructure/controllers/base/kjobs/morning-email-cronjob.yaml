@@ -18,12 +18,12 @@ spec:
                 - name: URL
                   valueFrom:
                     secretKeyRef:
-                      name: secret-webhook-email-triage
+                      name: kjobs-to-cursor-triage-routine-webhook
                       key: URL
                 - name: KEY
                   valueFrom:
                     secretKeyRef:
-                      name: secret-webhook-email-triage
+                      name: kjobs-to-cursor-triage-routine-webhook
                       key: KEY
               command:
                 - /bin/sh

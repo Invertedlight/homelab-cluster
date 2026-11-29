@@ -2,7 +2,7 @@
 # Same chart as monitoring/controllers/base/kube-prometheus-stack/release.yaml.
 # This file does not include that release: the base release pages via SMS and
 # Telegram. Grafana is the only Ingress. Alertmanager is off, and the chart
-# creates no PrometheusRules, so nothing is routed to SMS, n8n, email, or a webhook.
+# creates no PrometheusRules, so nothing is routed to SMS, email, or a webhook.
 apiVersion: helm.toolkit.fluxcd.io/v2
 kind: HelmRelease
 metadata:
