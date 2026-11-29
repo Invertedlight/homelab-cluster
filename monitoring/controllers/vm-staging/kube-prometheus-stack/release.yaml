@@ -216,6 +216,18 @@ spec:
         rollingUpdate:
           maxSurge: 0
           maxUnavailable: 1
+      # Liveness and readiness wait until this passes. It allows up to 20
+      # minutes for a major-version migration before the container is restarted.
+      startupProbe:
+        httpGet:
+          path: /api/health
+          port: grafana
+        periodSeconds: 10
+        timeoutSeconds: 5
+        failureThreshold: 120
+      # Deployment default is 600s; Helm treated the Nov 14 rollout as failed
+      # when it passed. Must exceed the startupProbe window plus image pull.
+      progressDeadlineSeconds: 1500
       grafana.ini:
         analytics:
           reporting_enabled: false
@@ -228,12 +240,15 @@ spec:
         unified_alerting:
           enabled: false
       sidecar:
+        # Production leaves sidecar resources unset (chart default, no cap).
+        # 64Mi OOMKilled grafana-sc-dashboard and grafana-sc-datasources on
+        # first install. 256Mi is capped for 2.8Gi workers; request 64Mi.
         resources:
           requests:
             cpu: 10m
-            memory: 32Mi
-          limits:
             memory: 64Mi
+          limits:
+            memory: 256Mi
         dashboards:
           searchNamespace: monitoring
         datasources:
