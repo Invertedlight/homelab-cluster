@@ -18,28 +18,21 @@ involved. Alert, netwatch, and email-triage webhooks are Cursor automations
 Alertmanager receiver names (`sms`, `sms-critical`) are route labels inside
 Alertmanager. They are not Secret names and are unchanged.
 
-## SOPS `metadata.name` and kustomize patches
+## SOPS Secret names
 
-`.sops.yaml` encrypts only `data` and `stringData`. Changing `metadata.name`
-in a SOPS file still invalidates the SOPS MAC, and re-encrypting needs the
-age key. This repo does not decrypt those files to rename them.
+`.sops.yaml` encrypts only `data` and `stringData`. The four webhook Secret
+files use the FROM-TO name in `metadata.name` and carry the label
+`webhook.jameshomelab.org/name`. Changing unencrypted fields still invalidates
+the SOPS MAC, so later edits to those fields need a re-encrypt with the age
+key.
 
-Each Secret file keeps its previous `metadata.name`. The overlay
-`kustomization.yaml` patches the applied object to the FROM-TO name and adds
-the label `webhook.jameshomelab.org/name`. After a later re-encrypt, set
-`metadata.name` to the FROM-TO name and drop the patch.
+## Apply note
 
-| SOPS `metadata.name` (unpatched) | Applied Secret name |
-| --- | --- |
-| `alertmanager-sms-webhook` | `alertmanager-to-cursor-sms-routine-webhook` |
-| `netwatch-sms-webhook` | `netwatch-to-cursor-report-routine-webhook` |
-| `secret-webhook-email-triage` | `kjobs-to-cursor-triage-routine-webhook` |
-
-## Apply risk
-
-`monitoring-configs` and `monitoring-controlers` are separate Flux
-Kustomizations. Renaming the Alertmanager Secret means a new object appears
-and the old one is pruned. If those reconciles do not line up, Alertmanager
-can lose its webhook mount and alerts can be missed. Silence cluster alerts
-(for example `~/bin/maint-silence.sh`) before merge, and keep them silenced
-until the new Secret exists and Alertmanager is using it.
+These Secret object names already match what is applied on the cluster.
+A later change that only updates SOPS ciphertext or unencrypted comments
+should not rename the live objects. Alertmanager still loses in-memory
+silences if its pod restarts, because it has no persistent storage. For
+any apply that might restart it, run `~/bin/maint-silence.sh` first,
+including the cluster-wide
+`KubePodNotReady|KubeContainerWaiting|KubeDeploymentReplicasMismatch`
+matcher, and expire the silences after the pod is healthy.
