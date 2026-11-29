@@ -1,0 +1,10 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - alertmanager-to-cursor-sms-routine-webhook-secret.yaml
+  - cloudflared-alerts.yaml
+  - flux-alerts.yaml
+  - node-maintenance-alerts.yaml
+  - node-down-alerts.yaml
+  - homelab-postgres-backup-alerts.yaml
+  - n8n-backup-alerts.yaml

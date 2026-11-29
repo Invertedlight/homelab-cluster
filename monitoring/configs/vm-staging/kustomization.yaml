@@ -1,6 +1,7 @@
-# No alert config. Skynet's rules, alertmanager-to-cursor-sms-routine-webhook, and Telegram secret stay in
-# monitoring/configs/skynet. Grafana's admin secret is applied with the
-# HelmRelease so the pod can start in the same reconcile.
+# Staging Alertmanager SMS webhook and PrometheusRules that apply on
+# vm-staging. Production-only rules (Garage, Longhorn, Barman, CSI-SMB,
+# Audiobookshelf backup, Gloria n8n) stay in monitoring/configs/skynet.
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
-resources: []
+resources:
+  - kube-prometheus-stack
