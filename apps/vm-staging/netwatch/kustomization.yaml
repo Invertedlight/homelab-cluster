@@ -8,20 +8,6 @@ resources:
   - ../../base/netwatch
   - netwatch-to-cursor-report-routine-webhook-secret.yaml
 patches:
-  # metadata.name in the SOPS file stays netwatch-sms-webhook so the MAC
-  # stays valid. The applied object uses the FROM-TO name.
-  - target:
-      version: v1
-      kind: Secret
-      name: netwatch-sms-webhook
-    patch: |-
-      - op: replace
-        path: /metadata/name
-        value: netwatch-to-cursor-report-routine-webhook
-      - op: add
-        path: /metadata/labels
-        value:
-          webhook.jameshomelab.org/name: netwatch-to-cursor-report-routine-webhook
   - target:
       group: apps
       version: v1

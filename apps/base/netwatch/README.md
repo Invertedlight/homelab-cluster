@@ -40,7 +40,7 @@ The job has to land on the same node as `deploy/netwatch` because the volume is 
 
 `netwatch-to-cursor-report-routine-webhook` is namespaced, so it is not the monitoring secret. Copy `url` and `token` from `monitoring/alertmanager-to-cursor-sms-routine-webhook` (the same Cursor automation webhook Alertmanager already uses; it is not n8n). The token is the bearer value only. Until those placeholders are replaced, the report is still written and the SMS is skipped.
 
-The SOPS file still has `metadata.name: netwatch-sms-webhook` so the MAC stays valid without re-encryption. The overlay patches the applied Secret name. After a re-encrypt with the age key, `metadata.name` can be updated to the FROM-TO name and the patch can be dropped.
+The SOPS file `metadata.name` is `netwatch-to-cursor-report-routine-webhook`. The Secret also has the label `webhook.jameshomelab.org/name`. Edits to `stringData` should be made with `sops` so the file is re-encrypted.
 
 ```bash
 sops apps/skynet/netwatch/netwatch-to-cursor-report-routine-webhook-secret.yaml
