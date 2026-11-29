@@ -1,8 +1,11 @@
 # Slim kube-prometheus-stack for the 6-node vm-staging cluster.
 # Same chart as monitoring/controllers/base/kube-prometheus-stack/release.yaml.
 # This file does not include that release: the base release pages via SMS and
-# Telegram. Grafana is the only Ingress. Alertmanager is off, and the chart
-# creates no PrometheusRules, so nothing is routed to SMS, email, or a webhook.
+# Telegram and has no Alertmanager PVC. Staging Alertmanager uses the same
+# sms / sms-critical webhook pattern, a 2Gi local-path-workers claim so
+# silences survive a restart, and externalLabels.cluster Staging so the
+# Cursor routine prefixes texts with [Staging]. Grafana remains the only
+# Ingress. PrometheusRules live in monitoring/configs/vm-staging.
 apiVersion: helm.toolkit.fluxcd.io/v2
 kind: HelmRelease
 metadata:
@@ -49,10 +52,160 @@ spec:
           kind: PrometheusRule
   values:
     alertmanager:
-      enabled: false
+      enabled: true
+      ingress:
+        enabled: false
+      alertmanagerSpec:
+        replicas: 1
+        # The chart's own "soft" preset only repels other replicas of the same
+        # component (we run one) and would replace podAntiAffinity below.
+        podAntiAffinity: ""
+        # Required, not preferred. The 2Gi claim uses local-path-workers so
+        # it cannot bind on a 64G control-plane disk.
+        affinity:
+          nodeAffinity:
+            requiredDuringSchedulingIgnoredDuringExecution:
+              nodeSelectorTerms:
+                - matchExpressions:
+                    - key: node-role.kubernetes.io/control-plane
+                      operator: DoesNotExist
+          podAntiAffinity:
+            # Prefer a different worker from Prometheus and Grafana so one
+            # node loss does not take all three together.
+            preferredDuringSchedulingIgnoredDuringExecution:
+              - weight: 50
+                podAffinityTerm:
+                  topologyKey: kubernetes.io/hostname
+                  labelSelector:
+                    matchExpressions:
+                      - key: app.kubernetes.io/name
+                        operator: In
+                        values: [prometheus, grafana]
+        resources:
+          requests:
+            cpu: 10m
+            memory: 64Mi
+          limits:
+            memory: 128Mi
+        # Pin past 0.27.0: it panics when a url_file webhook gets an error reply
+        # (prometheus/alertmanager#3798, fixed in 0.28.0 by #3800).
+        image:
+          registry: quay.io
+          repository: prometheus/alertmanager
+          tag: v0.28.1
+        # Mounts Secret alertmanager-to-cursor-sms-routine-webhook at
+        # /etc/alertmanager/secrets/alertmanager-to-cursor-sms-routine-webhook/{url,token}.
+        secrets:
+          - alertmanager-to-cursor-sms-routine-webhook
+        storage:
+          volumeClaimTemplate:
+            spec:
+              storageClassName: local-path-workers
+              accessModes: ["ReadWriteOnce"]
+              resources:
+                requests:
+                  storage: 2Gi
+      config:
+        # Setting inhibit_rules replaces the chart default list, so the four
+        # chart rules are copied here unchanged. Maintenance rules are added
+        # below them. group_by, group_wait, group_interval, repeat_interval,
+        # and send_resolved are unchanged. Garage inhibits stay in the skynet
+        # release; staging has no Garage.
+        inhibit_rules:
+          - source_matchers:
+              - 'severity = critical'
+            target_matchers:
+              - 'severity =~ warning|info'
+            equal:
+              - 'namespace'
+              - 'alertname'
+          - source_matchers:
+              - 'severity = warning'
+            target_matchers:
+              - 'severity = info'
+            equal:
+              - 'namespace'
+              - 'alertname'
+          - source_matchers:
+              - 'alertname = InfoInhibitor'
+            target_matchers:
+              - 'severity = info'
+            equal:
+              - 'namespace'
+          - target_matchers:
+              - 'alertname = InfoInhibitor'
+          # Source alerts are PrometheusRules in
+          # monitoring/configs/vm-staging/kube-prometheus-stack/node-maintenance-alerts.yaml.
+          # They are routed to null below; inhibition does not require a notification.
+          # Same-node: any other alert that already carries this node name.
+          - source_matchers:
+              - 'alertname = NodeInMaintenance'
+            target_matchers:
+              - 'alertname != NodeInMaintenance'
+            equal:
+              - node
+          # No node label. One marked node mutes these names for the whole cluster
+          # until the label is removed. KubeDaemonSetNotScheduled is the same
+          # DaemonSet failure mode as MisScheduled and RolloutStuck.
+          - source_matchers:
+              - 'alertname = NodeInMaintenance'
+            target_matchers:
+              - 'alertname =~ "TargetDown|KubeDaemonSetMisScheduled|KubeDaemonSetRolloutStuck|KubeDaemonSetNotScheduled|KubePodNotReady"'
+        route:
+          group_by: ["namespace", "alertname"]
+          group_wait: 30s
+          group_interval: 5m
+          # Re-notify a still-firing alert every 6h.
+          repeat_interval: 6h
+          receiver: sms
+          routes:
+            # NodeDown: one loud CRITICAL ANNOUNCE text per down node, repeated
+            # every 30m until acked ("cmd ack [node]" creates a silence for
+            # alertname=NodeDown). The kured maintenance-failure page is the same
+            # alertname, so this route, the 30m repeat, and that silence cover it.
+            # The PrometheusRule decides when it fires; this route does not match
+            # any other alert. continue: false so the default route does not send
+            # a second copy every 6h.
+            - receiver: sms-critical
+              matchers:
+                - alertname = "NodeDown"
+              group_by: ["node"]
+              group_wait: 0s
+              group_interval: 1m
+              repeat_interval: 30m
+            # Watchdog and InfoInhibitor are always firing; keep them off the phone.
+            # NodeInMaintenance is an inhibit source only.
+            - receiver: "null"
+              matchers:
+                - alertname =~ "Watchdog|InfoInhibitor|NodeInMaintenance"
+        receivers:
+          - name: "null"
+          - name: sms
+            webhook_configs:
+              - url_file: /etc/alertmanager/secrets/alertmanager-to-cursor-sms-routine-webhook/url
+                send_resolved: true
+                http_config:
+                  authorization:
+                    type: Bearer
+                    credentials_file: /etc/alertmanager/secrets/alertmanager-to-cursor-sms-routine-webhook/token
+          # Same webhook and secret as sms; the routine formats NodeDown as CRITICAL.
+          - name: sms-critical
+            webhook_configs:
+              - url_file: /etc/alertmanager/secrets/alertmanager-to-cursor-sms-routine-webhook/url
+                send_resolved: true
+                http_config:
+                  authorization:
+                    type: Bearer
+                    credentials_file: /etc/alertmanager/secrets/alertmanager-to-cursor-sms-routine-webhook/token
     defaultRules:
-      create: false
-    additionalPrometheusRulesMap: {}
+      # Chart defaults cover node, pod/Deployment, API, and disk. etcd is
+      # off because kubeEtcd is not scraped on this k3s cluster.
+      rules:
+        kubeSchedulerAlerting: false
+        kubeSchedulerRecording: false
+        kubeControllerManager: false
+        kubeProxy: false
+        etcd: false
     # k3s runs these inside the k3s process, on localhost. The ServiceMonitors
     # would have no targets. Same set the skynet release disables.
     kubeScheduler:
@@ -77,6 +230,139 @@ spec:
               - matchExpressions:
                   - key: node-role.kubernetes.io/control-plane
                     operator: DoesNotExist
+      # kube_node_labels only includes Kubernetes labels named here.
+      # `maintenance=true` is the node maintenance marker (docs/node-maintenance.md).
+      metricLabelsAllowlist:
+        - "nodes=[maintenance]"
+      # kube_node_annotations is empty unless an annotation key is listed.
+      # kured 1.23 already sets weave.works/kured-reboot-in-progress
+      # (annotateNodes: true). The key is exposed as
+      # annotation_weave_works_kured_reboot_in_progress. See docs/node-reboot-alerts.md.
+      metricAnnotationsAllowList:
+        - "nodes=[weave.works/kured-reboot-in-progress]"
+      rbac:
+        extraRules:
+          - apiGroups: ["source.toolkit.fluxcd.io"]
+            resources:
+              - gitrepositories
+              - helmrepositories
+              - helmcharts
+              - buckets
+              - ocirepositories
+              - externalartifacts
+            verbs: ["list", "watch"]
+          - apiGroups: ["kustomize.toolkit.fluxcd.io"]
+            resources: ["kustomizations"]
+            verbs: ["list", "watch"]
+          - apiGroups: ["helm.toolkit.fluxcd.io"]
+            resources: ["helmreleases"]
+            verbs: ["list", "watch"]
+      customResourceState:
+        enabled: true
+        config:
+          spec:
+            resources:
+              - groupVersionKind:
+                  group: source.toolkit.fluxcd.io
+                  version: v1
+                  kind: GitRepository
+                metricNamePrefix: gotk
+                metrics:
+                  - name: resource_info
+                    help: Current readiness of a Flux GitRepository.
+                    each:
+                      type: Info
+                      info:
+                        labelsFromPath: &fluxReadyLabels
+                          name: [metadata, name]
+                          exported_namespace: [metadata, namespace]
+                          ready: [status, conditions, "[type=Ready]", status]
+                          reason: [status, conditions, "[type=Ready]", reason]
+                          suspended: [spec, suspend]
+              - groupVersionKind:
+                  group: source.toolkit.fluxcd.io
+                  version: v1
+                  kind: HelmRepository
+                metricNamePrefix: gotk
+                metrics:
+                  - name: resource_info
+                    help: Current readiness of a Flux HelmRepository.
+                    each:
+                      type: Info
+                      info:
+                        labelsFromPath: *fluxReadyLabels
+              - groupVersionKind:
+                  group: source.toolkit.fluxcd.io
+                  version: v1
+                  kind: HelmChart
+                metricNamePrefix: gotk
+                metrics:
+                  - name: resource_info
+                    help: Current readiness of a Flux HelmChart.
+                    each:
+                      type: Info
+                      info:
+                        labelsFromPath: *fluxReadyLabels
+              - groupVersionKind:
+                  group: source.toolkit.fluxcd.io
+                  version: v1
+                  kind: Bucket
+                metricNamePrefix: gotk
+                metrics:
+                  - name: resource_info
+                    help: Current readiness of a Flux Bucket.
+                    each:
+                      type: Info
+                      info:
+                        labelsFromPath: *fluxReadyLabels
+              - groupVersionKind:
+                  group: source.toolkit.fluxcd.io
+                  version: v1
+                  kind: OCIRepository
+                metricNamePrefix: gotk
+                metrics:
+                  - name: resource_info
+                    help: Current readiness of a Flux OCIRepository.
+                    each:
+                      type: Info
+                      info:
+                        labelsFromPath: *fluxReadyLabels
+              - groupVersionKind:
+                  group: source.toolkit.fluxcd.io
+                  version: v1
+                  kind: ExternalArtifact
+                metricNamePrefix: gotk
+                metrics:
+                  - name: resource_info
+                    help: Current readiness of a Flux ExternalArtifact.
+                    each:
+                      type: Info
+                      info:
+                        labelsFromPath: *fluxReadyLabels
+              - groupVersionKind:
+                  group: kustomize.toolkit.fluxcd.io
+                  version: v1
+                  kind: Kustomization
+                metricNamePrefix: gotk
+                metrics:
+                  - name: resource_info
+                    help: Current readiness of a Flux Kustomization.
+                    each:
+                      type: Info
+                      info:
+                        labelsFromPath: *fluxReadyLabels
+              - groupVersionKind:
+                  group: helm.toolkit.fluxcd.io
+                  version: v2
+                  kind: HelmRelease
+                metricNamePrefix: gotk
+                metrics:
+                  - name: resource_info
+                    help: Current readiness of a Flux HelmRelease.
+                    each:
+                      type: Info
+                      info:
+                        labelsFromPath: *fluxReadyLabels
     nodeExporter:
       enabled: true
       operatingSystems:
@@ -157,8 +443,9 @@ spec:
         scrapeInterval: 60s
         evaluationInterval: 60s
         replicas: 1
+        # Webhook routine prefixes SMS texts with this label, e.g. [Staging].
         externalLabels:
-          cluster: vm-staging
+          cluster: Staging
         resources:
           requests:
             cpu: 100m
@@ -234,7 +521,8 @@ spec:
           check_for_updates: false
         users:
           allow_sign_up: false
-        # Chart Grafana can alert on its own. Keep that off; Alertmanager is off too.
+        # Chart Grafana can alert on its own. Keep that off so SMS stays
+        # the only notification path (same as not wiring Grafana Telegram).
         alerting:
           enabled: false
         unified_alerting:
@@ -252,8 +540,9 @@ spec:
         dashboards:
           searchNamespace: monitoring
         datasources:
+          # Grafana can browse Alertmanager silences. Unified alerting stays off.
           alertmanager:
-            enabled: false
+            enabled: true
         alerts:
           enabled: false
       ingress:

@@ -9,7 +9,7 @@ involved. Alert, netwatch, and email-triage webhooks are Cursor automations
 | --- | --- | --- |
 | `bluebubbles-listener-to-n8n-command-router-webhook` | BlueBubbles server setting on the Mac mini that posts inbound texts (for example `cmd show extinct`) to the n8n command-router Webhook node | No. Documented only. Changing it is a mini setting, not a Git change. |
 | `n8n-command-router-to-bluebubbles-api` | n8n command router calling the BlueBubbles REST API to send a reply | The production egress policy is `apps/skynet/n8n/james/networkpolicy-bluebubbles.yaml`. The NetworkPolicy object stays `n8n-egress-bluebubbles` so apply does not drop and recreate it. |
-| `alertmanager-to-cursor-sms-routine-webhook` | Alertmanager posting to the Cursor SMS routine | Yes. Secret in `monitoring/configs/skynet`. |
+| `alertmanager-to-cursor-sms-routine-webhook` | Alertmanager posting to the Cursor SMS routine | Yes. Secrets in `monitoring/configs/skynet` and `monitoring/configs/vm-staging`. |
 | `netwatch-to-cursor-report-routine-webhook` | netwatch monthly report posting to the Cursor report routine | Yes. Secrets in `apps/skynet/netwatch` and `apps/vm-staging/netwatch` (staging URL is a placeholder, so the POST is skipped). |
 | `kjobs-to-cursor-triage-routine-webhook` | kjobs morning/evening email triage posting to the Cursor triage routine | Yes. Secret in `infrastructure/controllers/base/kjobs`. Not deployed to vm-staging. |
 | `n8n-command-router-to-bluebubbles-mock-api` | Staging n8n talking to a mock BlueBubbles API | No. The mock is not built. Name reserved for later. |
@@ -20,7 +20,7 @@ Alertmanager. They are not Secret names and are unchanged.
 
 ## SOPS Secret names
 
-`.sops.yaml` encrypts only `data` and `stringData`. The four webhook Secret
+`.sops.yaml` encrypts only `data` and `stringData`. The webhook Secret
 files use the FROM-TO name in `metadata.name` and carry the label
 `webhook.jameshomelab.org/name`. Changing unencrypted fields still invalidates
 the SOPS MAC, so later edits to those fields need a re-encrypt with the age
@@ -30,9 +30,11 @@ key.
 
 These Secret object names already match what is applied on the cluster.
 A later change that only updates SOPS ciphertext or unencrypted comments
-should not rename the live objects. Alertmanager still loses in-memory
-silences if its pod restarts, because it has no persistent storage. For
-any apply that might restart it, run `~/bin/maint-silence.sh` first,
-including the cluster-wide
+should not rename the live objects. On skynet, Alertmanager still loses
+in-memory silences if its pod restarts, because it has no persistent
+storage. For any apply that might restart it, run `~/bin/maint-silence.sh`
+first, including the cluster-wide
 `KubePodNotReady|KubeContainerWaiting|KubeDeploymentReplicasMismatch`
-matcher, and expire the silences after the pod is healthy.
+matcher, and expire the silences after the pod is healthy. Staging
+Alertmanager uses a 2Gi local-path-workers PVC so silences survive a
+restart. `maint-silence.sh` is production-only.

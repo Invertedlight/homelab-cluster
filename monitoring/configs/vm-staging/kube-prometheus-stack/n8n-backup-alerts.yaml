@@ -1,0 +1,35 @@
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: n8n-backups
+  namespace: monitoring
+  labels:
+    release: kube-prometheus-stack
+spec:
+  groups:
+    - name: n8n.backups
+      rules:
+        - alert: N8nBackupFailed
+          expr: kube_job_failed{namespace="n8n-james",job_name=~"n8n-db-backup-.*",condition="true"} == 1
+          for: 5m
+          labels:
+            severity: warning
+          annotations:
+            summary: n8n nightly backup job failed
+            description: Inspect the failed Job logs in the n8n-james namespace. Previous dumps stay on the n8n-backup volume.
+        - alert: N8nBackupStale
+          expr: (time() - kube_cronjob_status_last_successful_time{namespace="n8n-james",cronjob="n8n-db-backup"} > 93600) or ((time() - kube_cronjob_created{namespace="n8n-james",cronjob="n8n-db-backup"} > 93600) unless on(namespace,cronjob) kube_cronjob_status_last_successful_time{namespace="n8n-james",cronjob="n8n-db-backup"})
+          for: 15m
+          labels:
+            severity: warning
+          annotations:
+            summary: n8n has no successful backup within 26 hours
+            description: Check the CronJob, recent Jobs, and the n8n-backup PVC.
+        - alert: N8nBackupScheduleUnavailable
+          expr: (kube_cronjob_spec_suspend{namespace="n8n-james",cronjob="n8n-db-backup"} == 1) or absent(kube_cronjob_info{namespace="n8n-james",cronjob="n8n-db-backup"})
+          for: 15m
+          labels:
+            severity: warning
+          annotations:
+            summary: n8n backup CronJob is suspended or missing
+            description: Restore the CronJob from Git (apps/base/n8n/db-backup-cronjob.yaml).
