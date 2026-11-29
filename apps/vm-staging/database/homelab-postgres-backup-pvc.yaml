@@ -1,0 +1,14 @@
+# Nightly logical backups of staging homelab-postgres (local-path-workers).
+# Production uses a 20Gi SMB claim (apps/skynet/database/backup-smb-pvc.yaml).
+# Size is 10Gi as agreed for staging.
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: homelab-postgres-backup
+spec:
+  storageClassName: local-path-workers
+  accessModes: [ReadWriteOnce]
+  volumeMode: Filesystem
+  resources:
+    requests:
+      storage: 10Gi
