@@ -1,4 +1,5 @@
-# Staging James n8n. No Gloria overlay, no BlueBubbles egress, no SMB backup.
+# Staging James n8n. No Gloria overlay, no BlueBubbles egress.
+# Logical dumps go to a 5Gi local-path-workers claim, not NAS SMB.
 # n8n-credentials reuses the password already in
 # apps/vm-staging/database/homelab-postgres-n8n-james-secret.yaml.
 # The Brave key is the production key, re-encrypted to the vm-staging age
@@ -14,6 +15,7 @@ resources:
   - ../../../base/n8n/
   - ingress.yaml
   - networkpolicy-sandbox.yaml
+  - n8n-backup-pvc.yaml
   - n8n-credentials-secret.yaml
   - brave-search-api-secret.yaml
 patches:
@@ -93,9 +95,22 @@ patches:
       kind: PersistentVolumeClaim
       metadata:
         name: n8n-backup-smb
-  - patch: |-
-      $patch: delete
-      apiVersion: batch/v1
+  - target:
       kind: CronJob
-      metadata:
-        name: n8n-db-backup
+      name: n8n-db-backup
+    patch: |-
+      - op: replace
+        path: /spec/jobTemplate/spec/template/spec/containers/0/env/3/value
+        value: n8n_james
+      - op: replace
+        path: /spec/jobTemplate/spec/template/spec/volumes/0/persistentVolumeClaim/claimName
+        value: n8n-backup
+      - op: add
+        path: /spec/jobTemplate/spec/template/spec/affinity
+        value:
+          nodeAffinity:
+            requiredDuringSchedulingIgnoredDuringExecution:
+              nodeSelectorTerms:
+                - matchExpressions:
+                    - key: node-role.kubernetes.io/control-plane
+                      operator: DoesNotExist

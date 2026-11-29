@@ -1,0 +1,14 @@
+# Nightly pg_dump target for staging n8n James.
+# Production uses a 5Gi SMB claim (apps/base/n8n/n8n-backup-smb.yaml).
+# Same 5Gi size, on local-path-workers.
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: n8n-backup
+spec:
+  storageClassName: local-path-workers
+  accessModes: [ReadWriteOnce]
+  volumeMode: Filesystem
+  resources:
+    requests:
+      storage: 5Gi
