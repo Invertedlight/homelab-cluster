@@ -10,6 +10,10 @@ metadata:
   namespace: monitoring
 spec:
   interval: 30m
+  # Same 25m budget as production. Grafana's first start on a new major
+  # replays database migrations, and the admission-create pre-install hook
+  # previously timed out on vm-staging (default 5m) on 2026-11-13.
+  timeout: 25m
   chart:
     spec:
       chart: kube-prometheus-stack
@@ -21,8 +25,21 @@ spec:
       interval: 12h
   install:
     crds: Create
+    # Staging has never completed an install. Retry in place; do not roll back.
+    remediation:
+      retries: 3
+      remediateLastFailure: false
   upgrade:
     crds: CreateReplace
+    timeout: 25m
+    # Retry a failed upgrade in place every 5m; never roll back automatically.
+    # A stuck release stays visible (FluxReconciliationFailed) instead.
+    remediation:
+      retries: 3
+      remediateLastFailure: false
+    strategy:
+      name: RetryOnFailure
+      retryInterval: 5m
   driftDetection:
     mode: enabled
     ignore:
