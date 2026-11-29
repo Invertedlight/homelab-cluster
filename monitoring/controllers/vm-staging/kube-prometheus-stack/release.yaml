@@ -184,6 +184,21 @@ spec:
           memory: 128Mi
         limits:
           memory: 384Mi
+      # Same size as production. Staging has no Longhorn; local-path-workers
+      # keeps the claim off the control-plane disks.
+      persistence:
+        enabled: true
+        type: pvc
+        storageClassName: local-path-workers
+        accessModes: [ReadWriteOnce]
+        size: 2Gi
+      # ReadWriteOnce: one pod at a time so the volume is released before the
+      # new pod starts. Same strategy as production.
+      deploymentStrategy:
+        type: RollingUpdate
+        rollingUpdate:
+          maxSurge: 0
+          maxUnavailable: 1
       grafana.ini:
         analytics:
           reporting_enabled: false
