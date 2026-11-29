@@ -3,7 +3,7 @@ kind: Kustomization
 resources:
   - grafana-admin-secret.yaml
   - grafana-tls-secret.yaml
-  - alertmanager-sms-webhook-secret.yaml
+  - alertmanager-to-cursor-sms-routine-webhook-secret.yaml
   - audiobookshelf-backup-alerts.yaml
   - cloudflared-alerts.yaml
   - flux-alerts.yaml
@@ -18,3 +18,18 @@ resources:
   - garage-backup-alerts.yaml
   - n8n-grafana-dashboard.yaml
   - n8n-grafana-alerting.yaml
+patches:
+  # metadata.name in the SOPS file stays alertmanager-sms-webhook so the MAC
+  # stays valid. The applied object uses the FROM-TO name.
+  - target:
+      version: v1
+      kind: Secret
+      name: alertmanager-sms-webhook
+    patch: |-
+      - op: replace
+        path: /metadata/name
+        value: alertmanager-to-cursor-sms-routine-webhook
+      - op: add
+        path: /metadata/labels
+        value:
+          webhook.jameshomelab.org/name: alertmanager-to-cursor-sms-routine-webhook

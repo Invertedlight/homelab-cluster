@@ -109,7 +109,7 @@ spec:
         users:
           allow_sign_up: false
       # Grafana-managed alerting for multi-tenant n8n (Telegram contact point).
-      # Alertmanager -> BlueBubbles (sms receiver) is unchanged.
+      # Alertmanager receiver sms (alertmanager-to-cursor-sms-routine-webhook) is unchanged.
       sidecar:
         alerts:
           enabled: true
@@ -166,10 +166,10 @@ spec:
           registry: quay.io
           repository: prometheus/alertmanager
           tag: v0.28.1
-        # Mounts Secret alertmanager-sms-webhook at
-        # /etc/alertmanager/secrets/alertmanager-sms-webhook/{url,token}.
+        # Mounts Secret alertmanager-to-cursor-sms-routine-webhook at
+        # /etc/alertmanager/secrets/alertmanager-to-cursor-sms-routine-webhook/{url,token}.
         secrets:
-          - alertmanager-sms-webhook
+          - alertmanager-to-cursor-sms-routine-webhook
       config:
         # Setting inhibit_rules replaces the chart default list, so the four
         # chart rules are copied here unchanged. Maintenance rules are added
@@ -258,21 +258,21 @@ spec:
           - name: "null"
           - name: sms
             webhook_configs:
-              - url_file: /etc/alertmanager/secrets/alertmanager-sms-webhook/url
+              - url_file: /etc/alertmanager/secrets/alertmanager-to-cursor-sms-routine-webhook/url
                 send_resolved: true
                 http_config:
                   authorization:
                     type: Bearer
-                    credentials_file: /etc/alertmanager/secrets/alertmanager-sms-webhook/token
+                    credentials_file: /etc/alertmanager/secrets/alertmanager-to-cursor-sms-routine-webhook/token
           # Same webhook and secret as sms; the routine formats NodeDown as CRITICAL.
           - name: sms-critical
             webhook_configs:
-              - url_file: /etc/alertmanager/secrets/alertmanager-sms-webhook/url
+              - url_file: /etc/alertmanager/secrets/alertmanager-to-cursor-sms-routine-webhook/url
                 send_resolved: true
                 http_config:
                   authorization:
                     type: Bearer
-                    credentials_file: /etc/alertmanager/secrets/alertmanager-sms-webhook/token
+                    credentials_file: /etc/alertmanager/secrets/alertmanager-to-cursor-sms-routine-webhook/token
     prometheus:
       prometheusSpec:
         # The chart's own "soft" preset only repels other replicas of the same

@@ -83,12 +83,12 @@ spec:
                 - name: WEBHOOK_URL
                   valueFrom:
                     secretKeyRef:
-                      name: netwatch-sms-webhook
+                      name: netwatch-to-cursor-report-routine-webhook
                       key: url
                 - name: WEBHOOK_TOKEN
                   valueFrom:
                     secretKeyRef:
-                      name: netwatch-sms-webhook
+                      name: netwatch-to-cursor-report-routine-webhook
                       key: token
               resources:
                 requests:

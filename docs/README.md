@@ -31,6 +31,7 @@ Operational guides and migration records for the homelab cluster. Migration reco
 - [k3s-ha-runbook](k3s-ha-runbook.md)
 - [Rebuild one skynet node](node-rebuild.md)
 - [Node maintenance and SMS alerts](node-maintenance.md)
+- [Webhook and routine names](webhook-names.md)
 - [Kured reboot grace for NodeDown](node-reboot-alerts.md)
 - [Node-RED flows and palette packages](../apps/base/node-red/README.md)
 - [Weekly Ubuntu OS updates (unattended-upgrades + kured)](os-updates.md)

@@ -18,7 +18,7 @@ The repeating critical offline path in this repo is one Prometheus alert:
 | Alert `NodeDown`, severity `critical` | `monitoring/configs/skynet/kube-prometheus-stack/node-down-alerts.yaml` |
 | Route `alertname = NodeDown` to receiver `sms-critical` | `monitoring/controllers/base/kube-prometheus-stack/release.yaml` |
 | `group_by: [node]`, `group_wait: 0s`, `repeat_interval: 30m` | same route |
-| Webhook | same URL and bearer as the normal `sms` receiver, from Secret `alertmanager-sms-webhook` |
+| Webhook | same URL and bearer as the normal `sms` receiver, from Secret `alertmanager-to-cursor-sms-routine-webhook` |
 
 `NodeDown` is the only alert on that route. Everything else uses receiver `sms`
 and repeats every 6h. Stock `KubeNodeNotReady` / `KubeNodeUnreachable` wait
@@ -196,12 +196,16 @@ Not done here. After an explicit OK to merge:
 
 ## Outside this repo
 
-The n8n webhook routine is not in git. This change does not send to it and
-does not modify it. If that routine prints `annotations.summary` (and `ip`),
-the failure text changes when the new alert fires. If it ignores the summary
-and hardcodes the OFFLINE sentence, the phone text stays the old sentence
-until someone edits that routine under a separate OK. Ack and the 30-minute
-repeat do not depend on that edit, because the alert name is still `NodeDown`.
+The `alertmanager-to-cursor-sms-routine-webhook` Cursor automation is not in
+git. This change does not send to it and does not modify it. If that routine
+prints `annotations.summary` (and `ip`), the failure text changes when the
+new alert fires. If it ignores the summary and hardcodes the OFFLINE
+sentence, the phone text stays the old sentence until someone edits that
+routine under a separate OK. Ack and the 30-minute repeat do not depend on
+that edit, because the alert name is still `NodeDown`. Inbound texts such as
+`cmd ack [node]` are a separate path: the BlueBubbles listener on the mini
+posts to the n8n command router
+(`bluebubbles-listener-to-n8n-command-router-webhook`).
 
 Not verified against the live cluster: the Nov 8 alert payload, the running
 n8n workflow, a scrape of `kube_node_annotations` after the allowlist, or that
