@@ -188,7 +188,8 @@ On that one node:
 
 - Packages `curl`, `ca-certificates`, `open-iscsi`, `nfs-common`, `jq`, and `systemd-timesyncd`. `iscsid` is enabled. Unattended-upgrades is the existing playbook, not a second copy.
 - Time zone `America/Chicago`.
-- AppArmor sysctl `/etc/sysctl.d/99-apparmor-unconfined-workaround.conf` (`kernel.apparmor_restrict_unprivileged_unconfined = 0`).
+- containerd default AppArmor profile `/etc/apparmor.d/cri-containerd.apparmor.d`: the k3s containerd v2.3.2 template plus the two stacked-peer rules from containerd #14590 (`signal` and `ptrace` for `peer="cri-containerd.apparmor.d//&unconfined"`). It is validated with `apparmor_parser -Q -K` and loaded with `apparmor_parser -r -K`. `apparmor.service` loads it at boot before k3s, and containerd reuses the loaded profile. With it, nodes keep the kernel default `kernel.apparmor_restrict_unprivileged_unconfined = 1`.
+- The old AppArmor sysctl `/etc/sysctl.d/99-apparmor-unconfined-workaround.conf` (`= 0`) is removed and the live value set back to 1, unless the host sets `baseline_apparmor_unconfined_workaround: true` (no host does since James approved wrk-04 at 2:03 PM CST on 2026-12-07).
 - Kernel `7.0.0-43-generic` at package version `7.0.0-43.43`, GRUB pinned to that advanced menu entry, and dpkg holds on the image, modules, headers, and the node's metapackage. `linux-image-7.0.0-42-generic` is refused. `linux-generic-hwe-24.04` is held when it is already installed and is not installed onto a fresh node. A fresh HWE node gets `linux-generic-hwe-26.04`. `skynet-cp-01` gets `linux-generic`.
 - `overlay` and `br_netfilter`, and `/etc/sysctl.d/90-k3s.conf` for bridge netfilter and `ip_forward`.
 - Swap off, and swap lines in `/etc/fstab` commented out.
@@ -207,7 +208,7 @@ Control planes also get `tls-san: [192.168.68.40]` and `write-kubeconfig-mode: "
 
 ## Verification
 
-`verify` checks the running kernel, the holds, `iscsid`, the resolv drop-in, unattended-upgrades with automatic reboot off, the sysctl files, live `ip_forward` and the AppArmor workaround, `overlay` and `br_netfilter`, k3s `v1.36.3+k3s1`, and a Ready uncordoned node with the Longhorn label and without `maintenance`.
+`verify` checks the running kernel, the holds, `iscsid`, the resolv drop-in, unattended-upgrades with automatic reboot off, the sysctl files, live `ip_forward`, the containerd AppArmor profile and the AppArmor sysctl for that host, `overlay` and `br_netfilter`, k3s `v1.36.3+k3s1`, and a Ready uncordoned node with the Longhorn label and without `maintenance`.
 
 Also spot-check:
 

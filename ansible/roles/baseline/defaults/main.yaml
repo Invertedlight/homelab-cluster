@@ -18,8 +18,17 @@ baseline_timezone: America/Chicago
 baseline_kernel_reboot: false
 baseline_kernel_reboot_force: false
 
-# AppArmor SIGURG workaround. On for production, same as staging.
-baseline_apparmor_unconfined_workaround: true
+# AppArmor SIGURG workaround (kernel 7.0.0-42+, LP #2172640). The containerd
+# default profile in files/cri-containerd.apparmor.d now allows the stacked peer
+# cri-containerd.apparmor.d//&unconfined (backport of containerd #14590), so the
+# sysctl override is off by default and nodes keep the kernel default of 1.
+# Set true per host to keep kernel.apparmor_restrict_unprivileged_unconfined = 0.
+baseline_apparmor_unconfined_workaround: false
+
+# Install and load the patched containerd default AppArmor profile. apparmor.service
+# loads it at boot before k3s, and containerd reuses an already-loaded profile.
+# Drop this once the installed k3s bundles containerd 2.3.8 or later.
+baseline_containerd_apparmor_profile: true
 
 baseline_kernel_target: 7.0.0-43-generic
 baseline_kernel_package_version: 7.0.0-43.43
