@@ -44,7 +44,7 @@
         - /etc/rancher/k3s/config.yaml.d/99-upstream-resolv.yaml
         - /etc/apt/apt.conf.d/50unattended-upgrades
         - /etc/sysctl.d/90-k3s.conf
-        - /etc/sysctl.d/99-apparmor-unconfined-workaround.conf
+        - /etc/apparmor.d/cri-containerd.apparmor.d
       register: verify_files
 
     - name: Require resolv, unattended-upgrades, and sysctl contents
@@ -55,9 +55,25 @@
           - "'Automatic-Reboot \"false\"' in (verify_files.results[2].content | b64decode)"
           - "'net.ipv4.ip_forward = 1' in (verify_files.results[3].content | b64decode)"
           - >-
-            'kernel.apparmor_restrict_unprivileged_unconfined = 0'
+            'signal (send,receive) peer="cri-containerd.apparmor.d//&unconfined",'
+            in (verify_files.results[4].content | b64decode)
+          - >-
+            'ptrace (trace,tracedby,read,readby) peer="cri-containerd.apparmor.d//&unconfined",'
             in (verify_files.results[4].content | b64decode)
         fail_msg: A baseline file is missing the expected production contents.
+
+    - name: Read the AppArmor unconfined workaround file
+      ansible.builtin.stat:
+        path: /etc/sysctl.d/99-apparmor-unconfined-workaround.conf
+      register: verify_apparmor_workaround_file
+
+    - name: Require the AppArmor workaround file to match the host setting
+      ansible.builtin.assert:
+        that:
+          - >-
+            verify_apparmor_workaround_file.stat.exists
+            == (baseline_apparmor_unconfined_workaround | default(false) | bool)
+        fail_msg: The AppArmor workaround sysctl file does not match baseline_apparmor_unconfined_workaround.
 
     - name: Read live sysctl and module state
       ansible.builtin.slurp:
@@ -72,7 +88,9 @@
       ansible.builtin.assert:
         that:
           - (verify_proc.results[0].content | b64decode | trim) == '1'
-          - (verify_proc.results[1].content | b64decode | trim) == '0'
+          - >-
+            (verify_proc.results[1].content | b64decode | trim)
+            == ('0' if (baseline_apparmor_unconfined_workaround | default(false) | bool) else '1')
           - "'overlay' in (verify_proc.results[2].content | b64decode)"
           - "'br_netfilter' in (verify_proc.results[2].content | b64decode)"
         fail_msg: Sysctl or kernel modules do not match the baseline.

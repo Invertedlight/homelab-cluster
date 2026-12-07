@@ -6,3 +6,7 @@
 # settings beyond the shared baseline. Garage keeps a local-path replica here.
 baseline_kernel_metapackage_family: hwe
 k3s_flannel_iface: enp2s0
+
+# Keep the AppArmor sysctl override (= 0) on wrk-04 until James decides.
+# Standing rule: no sysctl or kernel changes on wrk-04 without his explicit ask.
+baseline_apparmor_unconfined_workaround: true

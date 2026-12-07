@@ -58,6 +58,29 @@
     not ansible_check_mode
     or (baseline_timesyncd_ready | default(true) | bool)
 
+- name: Install the containerd default AppArmor profile with the stacked-peer rules
+  ansible.builtin.copy:
+    src: cri-containerd.apparmor.d
+    dest: /etc/apparmor.d/cri-containerd.apparmor.d
+    owner: root
+    group: root
+    mode: "0644"
+    validate: apparmor_parser -Q -K %s
+  register: baseline_containerd_apparmor_profile_file
+  when: baseline_containerd_apparmor_profile | bool
+
+- name: Load the containerd default AppArmor profile
+  ansible.builtin.command:
+    argv:
+      - apparmor_parser
+      - -r
+      - -K
+      - /etc/apparmor.d/cri-containerd.apparmor.d
+  changed_when: true
+  when:
+    - baseline_containerd_apparmor_profile | bool
+    - baseline_containerd_apparmor_profile_file is changed
+
 - name: Install the AppArmor unconfined workaround
   ansible.builtin.copy:
     src: 99-apparmor-unconfined-workaround.conf
@@ -72,6 +95,28 @@
     path: /etc/sysctl.d/99-apparmor-unconfined-workaround.conf
     state: absent
   when: not (baseline_apparmor_unconfined_workaround | bool)
+
+- name: Read the live AppArmor unconfined restriction
+  ansible.builtin.command:
+    argv:
+      - sysctl
+      - -n
+      - kernel.apparmor_restrict_unprivileged_unconfined
+  register: baseline_apparmor_restrict_live
+  changed_when: false
+  when: not (baseline_apparmor_unconfined_workaround | bool)
+
+- name: Restore the kernel default AppArmor unconfined restriction
+  ansible.builtin.command:
+    argv:
+      - sysctl
+      - -w
+      - kernel.apparmor_restrict_unprivileged_unconfined=1
+  changed_when: true
+  when:
+    - not (baseline_apparmor_unconfined_workaround | bool)
+    - baseline_containerd_apparmor_profile | bool
+    - baseline_apparmor_restrict_live.stdout | trim == '0'
 
 - name: Pin the kernel
   ansible.builtin.include_tasks: kernel.yaml
