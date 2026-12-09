@@ -1,24 +1,63 @@
 # Shared homelab PostgreSQL
 
-Verified 2026-09-08. Cluster: `database/homelab-postgres`, CNPG 1.30.0,
-PostgreSQL 18.4. Three instances run across the three control-plane nodes.
-Each instance uses its own 5 GiB local-path PVC. Synchronous replication
-requires one quorum standby. This is application storage, not the K3s datastore.
+Verified 2026-12-09, about 07:00 CT, on skynet. Cluster
+`database/homelab-postgres`. Operator
+`ghcr.io/cloudnative-pg/cloudnative-pg:1.30.2` (Helm chart `cloudnative-pg`
+0.29.2) runs two replicas in `cnpg-system`, with PodDisruptionBudget
+`cloudnative-pg` (`minAvailable: 1`). Deployment `plugin-barman-cloud` v0.16.0
+(Helm chart `plugin-barman-cloud` 0.9.0) is in `cnpg-system`. PostgreSQL 18.4,
+image `ghcr.io/cloudnative-pg/postgresql:18.4-standard-trixie`. Three instances,
+all ready and healthy. Current primary is `homelab-postgres-3`. Pods run on
+`skynet-cp-01`, `skynet-cp-02`, and `skynet-cp-03`: the Cluster selects
+control-plane nodes and requires anti-affinity on hostname. Each instance has
+its own 5 GiB PVC on storage class `local-path`. Synchronous replication
+requires one quorum standby (`method: any`, `number: 1`,
+`dataDurability: required`, `failoverQuorum: true`). Initdb enabled data
+checksums. Spec changes that restart pods update replicas first, then switch
+over (`primaryUpdateStrategy: unsupervised`, `primaryUpdateMethod: switchover`).
+This is application storage, not the K3s datastore.
+
+vm-staging runs a separate `homelab-postgres` and does not install this
+barman-cloud plugin or the Garage ObjectStore.
+
+Services on port 5432: `homelab-postgres-rw` (primary), `homelab-postgres-ro`
+(replicas), and `homelab-postgres-r` (any instance).
+
+`wal_level` is `logical`, `archive_timeout` is `5min`, `wal_keep_size` is
+`512MB`, and TLS is 1.3 only (`ssl_min_protocol_version` and
+`ssl_max_protocol_version` are `TLSv1.3`). Those are the CNPG 1.30.2 defaults.
+The skynet Cluster spec leaves them unset, and the live parameters match.
 
 ## Application connections
 
-Use `homelab-postgres-rw.database.svc.cluster.local:5432` for writes.
-Linkding owns database `linkding` and authenticates as nonsuperuser `linkding`.
-Its Deployment references Secret `linkding/linkding-database`.
-The database-side bootstrap and managed-role Secret is
-`database/homelab-postgres-linkding`. Both are encrypted with SOPS in Git.
-Credentials were preserved during migration and were not printed in logs.
+Writes use `homelab-postgres-rw.database.svc.cluster.local:5432`.
 
-Rotate both encrypted Secret resources together: the database-side Secret drives
-CNPG role reconciliation; restart Linkding after the new credential is available.
-Application roles must remain separate and must not receive SUPERUSER, CREATEDB,
-or CREATEROLE. Future applications require their own database, owner and Secret.
-Mealie has not been provisioned.
+Database `linkding` comes from the Cluster `bootstrap.initdb` block (owner
+`linkding`, Secret `database/homelab-postgres-linkding`). There is no `Database`
+CR for it. That same Secret is the managed role. The Linkding Deployment reads
+Secret `linkding/linkding-database` (`LD_DB_USER`, `LD_DB_PASSWORD`) and sets
+`LD_DB_DATABASE` to `linkding`. Both Secrets are SOPS-encrypted. Credentials
+were preserved during migration and were not printed in logs.
+
+CNPG `Database` resources in `database` (`ensure: present`):
+
+| Database | CR | Owner | Role Secret | Application Secret |
+| --- | --- | --- | --- | --- |
+| `mealie` | `mealie` | `mealie` | `homelab-postgres-mealie` | `mealie/mealie-database` |
+| `dashboard` | `dashboard` | `dashboard` | `homelab-postgres-dashboard` | `cluster-dashboard/cluster-dashboard-database` (`uri`) |
+| `n8n_james` | `n8n-james` | `n8n_james` | `homelab-postgres-n8n-james` | `n8n-james/n8n-credentials` |
+| `n8n_gloria` | `n8n-gloria` | `n8n_gloria` | `homelab-postgres-n8n-gloria` | `n8n-gloria/n8n-credentials` |
+
+Managed roles are `linkding`, `mealie`, `dashboard`, `n8n_james`, `n8n_gloria`,
+and `backup`. Each has `login: true`, `superuser: false`, `createdb: false`,
+and `createrole: false`. `backup` is also in `pg_read_all_data` (Secret
+`database/homelab-postgres-backup`) and owns no database. It is the logical-dump
+role.
+
+Rotate the application Secret and the database-side Secret together. The
+database-side Secret is what CNPG reconciles. Restart the application after the
+new credential is available. A new application needs its own database, owner,
+and Secret.
 
 ## Migration verification
 
@@ -59,30 +98,68 @@ Do not simply reconnect Linkding to the old database after new writes: that woul
 lose post-cutover changes. Pause application writes and plan a reverse transfer
 from the current database if rollback is needed. Restoring a dump replaces data
 and requires an explicit maintenance decision. Existing backups and historical
-DOCX reports are preserved. Any external backup jobs must target the new namespace
-and cluster; no CNPG scheduled backup configuration was present during migration.
+DOCX reports are preserved. Any external backup jobs must target namespace
+`database` and cluster `homelab-postgres`. No CNPG scheduled backup was present
+during that migration. Current WAL archiving and the nightly base backup are
+described under Backups.
 
 ## Backups
 
-There is no S3-compatible object store and no Longhorn backup target in the
-homelab, and the instance PVCs are `local-path`, so CNPG barman/WAL archiving and
-volume backups are not available. Backups are logical:
+Instance PVCs are storage class `local-path`. WAL archiving and nightly base
+backups go to Garage through the barman-cloud plugin. A logical dump is a
+second copy on SMB.
 
-- CronJob `database/homelab-postgres-backup`, nightly 02:15 America/Chicago, dumps
-  from a standby (`homelab-postgres-r`) as the read-only managed role `backup`
-  (`pg_read_all_data`).
+ObjectStore `database/garage` (`apps/skynet/database/objectstore-garage.yaml`)
+writes `s3://cnpg/` at `http://garage.garage.svc.cluster.local:3900`, using
+Secret `database/garage-cnpg-s3`. WAL and data are gzip (WAL `maxParallel: 2`,
+data `jobs: 2`). Retention is `14d`. The instance sidecar sets
+`AWS_REQUEST_CHECKSUM_CALCULATION` and `AWS_RESPONSE_CHECKSUM_VALIDATION` to
+`when_required` so Garage accepts the requests.
+
+The skynet Cluster patch (`apps/skynet/database/barman-plugin.yaml`) enables
+plugin `barman-cloud.cloudnative-pg.io` with `isWALArchiver: true`,
+`barmanObjectName: garage`, and `serverName: homelab-postgres`.
+
+ScheduledBackup `database/homelab-postgres-nightly` uses `method: plugin` and
+`target: prefer-standby`. Its cron is `0 30 6 * * *` (06:30 UTC, 00:30 CST /
+01:30 CDT). `backupOwnerReference` is `self`. On the 2026-12-09 read, a base
+backup had completed successfully every day from 2026-11-25 through 2026-12-09.
+
+`archive_timeout` is 5 minutes, so WAL in Garage supports point-in-time
+recovery inside the 14-day retention window. Recovery uses the barman-cloud
+plugin and ObjectStore `garage`.
+
+PrometheusRule `monitoring/garage-backups` alerts `CNPGWalArchivingFailing`,
+`CNPGBaseBackupStale`, and `CNPGBaseBackupFailed`. Alertmanager receiver `sms`
+posts them to `alertmanager-to-cursor-sms-routine-webhook`. Grafana rules
+`homelab-postgres WAL archiving failing` and `homelab-postgres base backup stale`
+notify Telegram (`n8n-telegram`).
+
+Logical dump, separate from Garage:
+
+- CronJob `database/homelab-postgres-backup`, schedule `15 2 * * *` in
+  `America/Chicago` (02:15). It dumps from a standby (`homelab-postgres-r`) as
+  role `backup` (`pg_read_all_data`).
+- The `pg-dump` container image is
+  `ghcr.io/cloudnative-pg/postgresql:18.6-standard-trixie`, a newer minor than
+  the server image (18.4).
 - Each run writes `/<UTC timestamp>/` on PVC `homelab-postgres-backup-smb`
-  (storage class `smb`, Retain): `globals.sql` (roles without passwords),
-  `<db>.dump` (pg_dump custom format) per database, and `SHA256SUMS`. Each dump
-  is verified with `pg_restore --list` before the directory is finalised.
-- Retention: 14 days. Recovery point objective is ~24 h (no PITR).
-- Alerts: PrometheusRule `homelab-postgres-backups` (Alertmanager -> alertmanager-to-cursor-sms-routine-webhook)
-  and Grafana rules `homelab-postgres backup failed/stale` (Telegram).
+  (20 GiB, storage class `smb`, reclaim `Retain`): `globals.sql` (roles without
+  passwords), `<db>.dump` (pg_dump custom format) per database, and
+  `SHA256SUMS`. Each dump is verified with `pg_restore --list` before the
+  directory is finalised.
+- Retention is 14 days.
+- PrometheusRule `monitoring/homelab-postgres-backups`
+  (`HomelabPostgresBackupFailed`, `HomelabPostgresBackupStale`,
+  `HomelabPostgresBackupScheduleUnavailable`) uses the same Alertmanager `sms`
+  webhook. Grafana rules `homelab-postgres backup failed` and
+  `homelab-postgres backup stale` notify Telegram.
 
 Manual run: `kubectl -n database create job --from=cronjob/homelab-postgres-backup manual-1`
 
-Restore one database: create the role/Database through Git if missing, then from
-a pod with the dump mounted run
+Restore one database from a logical dump: create the role and, for every
+database other than `linkding`, the `Database` through Git if they are missing,
+then from a pod with the dump mounted run
 `pg_restore --clean --if-exists --no-owner --role=<owner> -d <db> <db>.dump`
 against `homelab-postgres-rw` as the database owner. Managed role passwords come
 from SOPS secrets, so `globals.sql` is reference only.
