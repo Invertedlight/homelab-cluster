@@ -18,6 +18,12 @@ resources:
   - n8n-backup-pvc.yaml
   - n8n-credentials-secret.yaml
   - brave-search-api-secret.yaml
+# Staging-only pin for the 10 December 2026 security release.
+# apps/base/n8n stays on 3.2.0, so skynet james and gloria do not move.
+# Remove this override when the base tag moves to 3.5.6.
+images:
+  - name: docker.n8n.io/n8nio/n8n
+    newTag: "3.5.6"
 patches:
   - target:
       group: apps
