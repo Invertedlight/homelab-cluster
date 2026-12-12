@@ -32,4 +32,4 @@ spec:
             severity: warning
           annotations:
             summary: homelab-postgres backup CronJob is suspended or missing
-            description: Restore the CronJob from Git (apps/base/database/backup-cronjob.yaml).
+            description: Restore the CronJob from Git (apps/skynet/database/backup-cronjob.yaml).
