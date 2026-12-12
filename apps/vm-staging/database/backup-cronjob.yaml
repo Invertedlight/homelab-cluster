@@ -1,6 +1,7 @@
-# No S3-compatible target or Longhorn backup target exists in the homelab, so
-# homelab-postgres is backed up logically: pg_dumpall globals + pg_dump -Fc of
-# every database, verified with pg_restore --list, kept 14 days on a local-path-workers volume (not off-cluster).
+# Staging has no barman-cloud plugin and no ObjectStore. This CronJob is a
+# logical dump at 02:15 America/Chicago: pg_dumpall globals + pg_dump -Fc of
+# every database, verified with pg_restore --list, kept 14 days on a
+# local-path-workers volume (not off-cluster).
 # Restore: docs/homelab-postgres.md#backups
 apiVersion: batch/v1
 kind: CronJob
