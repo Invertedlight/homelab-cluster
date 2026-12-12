@@ -1,6 +1,9 @@
-# No S3-compatible target or Longhorn backup target exists in the homelab, so
-# homelab-postgres is backed up logically: pg_dumpall globals + pg_dump -Fc of
-# every database, verified with pg_restore --list, kept 14 days on SMB.
+# Cluster database/homelab-postgres archives WAL and takes base backups through
+# the barman-cloud plugin to ObjectStore database/garage (serverName
+# homelab-postgres). ScheduledBackup homelab-postgres-nightly runs daily at
+# 06:30 UTC.
+# This CronJob is separate: pg_dump at 02:15 America/Chicago to PVC
+# homelab-postgres-backup-smb.
 # Restore: docs/homelab-postgres.md#backups
 apiVersion: batch/v1
 kind: CronJob

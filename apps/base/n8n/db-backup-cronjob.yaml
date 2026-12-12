@@ -1,5 +1,9 @@
-# The shared homelab-postgres has no CNPG backups (no barman/ObjectStore).
-# Follow the audiobookshelf pattern: nightly job to SMB, alerted on staleness.
+# Skynet Cluster database/homelab-postgres archives WAL and takes base backups
+# through the barman-cloud plugin to ObjectStore database/garage (serverName
+# homelab-postgres). ScheduledBackup homelab-postgres-nightly runs daily at
+# 06:30 UTC. CronJob homelab-postgres-backup runs a pg_dump at 02:15
+# America/Chicago to PVC homelab-postgres-backup-smb.
+# This CronJob is a separate nightly pg_dump of the n8n database to SMB.
 apiVersion: batch/v1
 kind: CronJob
 metadata:
