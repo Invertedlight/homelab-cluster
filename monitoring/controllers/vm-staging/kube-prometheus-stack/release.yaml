@@ -1,5 +1,8 @@
 # Slim kube-prometheus-stack for the 6-node vm-staging cluster.
-# Same chart as monitoring/controllers/base/kube-prometheus-stack/release.yaml.
+# Same chart name as monitoring/controllers/base/kube-prometheus-stack/release.yaml.
+# The version below is a vm-staging-only pin (95.0.0). The shared base stays
+# on 94.7.1 (staging-first for #250). Move the base to 95.0.0, and set this
+# file to the same version, after staging is healthy. Skynet builds the base.
 # This file does not include that release: the base release pages via SMS and
 # Telegram and has no Alertmanager PVC. Staging Alertmanager uses the same
 # sms / sms-critical webhook pattern, a 2Gi local-path-workers claim so
@@ -20,7 +23,8 @@ spec:
   chart:
     spec:
       chart: kube-prometheus-stack
-      version: "94.7.1"
+      # Staging-first for #250. Remove this pin once the base HelmRelease is on 95.0.0.
+      version: "95.0.0"
       sourceRef:
         kind: HelmRepository
         name: kube-prometheus-stack
