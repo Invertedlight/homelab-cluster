@@ -178,7 +178,7 @@ test cannot drift from the CR. Cases:
 
 Not done here. After an explicit OK to merge:
 
-1. Flux `monitoring-controlers` applies the kube-prometheus-stack HelmRelease
+1. Flux `monitoring-controllers` applies the kube-prometheus-stack HelmRelease
    (`metricAnnotationsAllowList`). Flux `monitoring-configs` applies the
    PrometheusRule. Both are already pointed at this repo from
    `clusters/skynet/monitoring.yaml`.
