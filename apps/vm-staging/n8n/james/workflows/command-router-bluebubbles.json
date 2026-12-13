@@ -98,7 +98,7 @@
     {
       "parameters": {
         "method": "POST",
-        "url": "http://192.168.68.70:1234/api/v1/message/text",
+        "url": "http://bluebubbles-mock.bluebubbles-mock.svc.cluster.local:1234/api/v1/message/text",
         "authentication": "genericCredentialType",
         "genericAuthType": "httpQueryAuth",
         "sendBody": true,
@@ -138,7 +138,7 @@
     {
       "parameters": {
         "method": "POST",
-        "url": "http://192.168.68.70:1234/api/v1/message/text",
+        "url": "http://bluebubbles-mock.bluebubbles-mock.svc.cluster.local:1234/api/v1/message/text",
         "authentication": "genericCredentialType",
         "genericAuthType": "httpQueryAuth",
         "sendBody": true,

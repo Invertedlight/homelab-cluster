@@ -28,9 +28,13 @@ talks to.
 The canonical BlueBubbles file still has
 `parameters.url` `http://192.168.68.70:1234/api/v1/message/text` on both send
 nodes. That is the production BlueBubbles server. Staging does not import
-this directory. Staging imports
-`apps/vm-staging/n8n/james/workflows/` with Job `n8n-import-workflows` in
-namespace `n8n-james`.
+this directory.
+
+Staging imports `apps/vm-staging/n8n/james/workflows/` with Job
+`n8n-import-workflows` in namespace `n8n-james`. In that copy, both send
+nodes use
+`parameters.url`
+`http://bluebubbles-mock.bluebubbles-mock.svc.cluster.local:1234/api/v1/message/text`.
 
 `n8n import:workflow --separate` reads one workflow object per `*.json`
 file (not a JSON array). `--activeState=false` is the n8n 3.5.6 default and

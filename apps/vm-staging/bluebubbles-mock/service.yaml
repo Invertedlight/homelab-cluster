@@ -1,0 +1,17 @@
+# In-cluster stand-in for BlueBubbles. Staging n8n calls this Service.
+# The name n8n-command-router-to-bluebubbles-mock-api is the caller-to-receiver
+# label. The Service DNS name is bluebubbles-mock.bluebubbles-mock.
+apiVersion: v1
+kind: Service
+metadata:
+  name: bluebubbles-mock
+  labels:
+    app: bluebubbles-mock
+    webhook.jameshomelab.org/name: n8n-command-router-to-bluebubbles-mock-api
+spec:
+  selector:
+    app: bluebubbles-mock
+  ports:
+    - name: http
+      port: 1234
+      targetPort: http
