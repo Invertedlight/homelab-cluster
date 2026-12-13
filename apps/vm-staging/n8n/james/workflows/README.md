@@ -10,8 +10,9 @@ send nodes. Put the staging Cursor automation webhook in the n8n editor
 before activating that workflow. Do not commit the URL.
 
 `command-router-bluebubbles.json` is the staging copy of the command router.
-On this branch, `parameters.url` on `HTTP Send extinct response` and
-`HTTP Send extinct response1` is still `http://192.168.68.70:1234/api/v1/message/text`.
-Leave the workflow inactive. Staging has no NetworkPolicy that allows
-egress to `192.168.68.70`. The mock BlueBubbles change points those two
-`parameters.url` fields at the in-cluster mock instead.
+`parameters.url` on `HTTP Send extinct response` and
+`HTTP Send extinct response1` is
+`http://bluebubbles-mock.bluebubbles-mock.svc.cluster.local:1234/api/v1/message/text`.
+That Service is the mock in namespace `bluebubbles-mock`. The workflow stays
+inactive until someone turns it on in the editor. Egress from n8n is allowed
+only to that Service on port 1234.

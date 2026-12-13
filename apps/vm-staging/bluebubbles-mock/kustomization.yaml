@@ -1,0 +1,15 @@
+# Staging-only mock of the BlueBubbles send-message API.
+# Accepts POST /api/v1/message/text, logs the body, returns HTTP 200.
+# No egress, so it cannot reach 192.168.68.70 or 192.168.68.40.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: bluebubbles-mock
+resources:
+  - namespace.yaml
+  - deployment.yaml
+  - service.yaml
+  - networkpolicy.yaml
+configMapGenerator:
+  - name: bluebubbles-mock-script
+    files:
+      - mock.py

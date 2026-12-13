@@ -12,8 +12,8 @@ involved. Alert, netwatch, and email-triage webhooks are Cursor automations
 | `alertmanager-to-cursor-sms-routine-webhook` | Alertmanager posting to the Cursor SMS routine | Yes. Secrets in `monitoring/configs/skynet` and `monitoring/configs/vm-staging`. |
 | `netwatch-to-cursor-report-routine-webhook` | netwatch monthly report posting to the Cursor report routine | Yes. Secrets in `apps/skynet/netwatch` and `apps/vm-staging/netwatch` (staging URL is a placeholder, so the POST is skipped). |
 | `kjobs-to-cursor-triage-routine-webhook` | kjobs morning/evening email triage posting to the Cursor triage routine | Yes. Secret in `infrastructure/controllers/base/kjobs`. Not deployed to vm-staging. |
-| `n8n-command-router-to-bluebubbles-mock-api` | Staging n8n talking to a mock BlueBubbles API | No. The mock is not built. Name reserved for later. |
-| `bluebubbles-mock-to-cursor-staging-sms-routine-webhook` | Staging mock forwarding a test text to a Cursor staging SMS routine | No. The mock is not built. Name reserved for later. |
+| `n8n-command-router-to-bluebubbles-mock-api` | Staging n8n command router calling the mock BlueBubbles API | Yes. Service `bluebubbles-mock.bluebubbles-mock.svc.cluster.local:1234`. The staging workflow sets `parameters.url` on both send nodes to `http://bluebubbles-mock.bluebubbles-mock.svc.cluster.local:1234/api/v1/message/text`. NetworkPolicy `n8n-egress-bluebubbles-mock`. The mock logs the request and returns success. |
+| `bluebubbles-mock-to-cursor-staging-sms-routine-webhook` | Staging mock forwarding a test text to a Cursor staging SMS routine | No. The mock does not call out. This name is unused. |
 
 Alertmanager receiver names (`sms`, `sms-critical`) are route labels inside
 Alertmanager. They are not Secret names and are unchanged.
