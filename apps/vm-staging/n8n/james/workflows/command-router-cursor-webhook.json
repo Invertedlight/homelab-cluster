@@ -1,0 +1,282 @@
+{
+  "id": "VyBSUOPBSiqoLuEJ",
+  "name": "Command router (Cursor webhook)",
+  "description": null,
+  "active": false,
+  "isArchived": false,
+  "nodes": [
+    {
+      "parameters": {},
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        48,
+        -304
+      ],
+      "id": "53c92535-b3c4-440b-8478-39e562405d8b",
+      "name": "When clicking ‘Execute workflow’"
+    },
+    {
+      "parameters": {
+        "multipleMethods": true,
+        "path": "b6dd354e-4f8c-4102-ab7f-cb3a3916f290",
+        "options": {
+          "responseHeaders": {
+            "entries": []
+          }
+        }
+      },
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.1,
+      "position": [
+        -336,
+        -32
+      ],
+      "id": "139875dd-613a-4293-a34c-ddd0d2bd5184",
+      "name": "Webhook",
+      "webhookId": "b6dd354e-4f8c-4102-ab7f-cb3a3916f290",
+      "alwaysOutputData": true,
+      "notesInFlow": false,
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "rules": {
+          "values": [
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": false,
+                  "leftValue": "",
+                  "typeValidation": "loose",
+                  "version": 3
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{ $json.body.command + \" \" + $json.body.target }}",
+                    "rightValue": "=show extinct",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    },
+                    "id": "8860b576-035a-4a11-b794-5df2f426bd72"
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "POST"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": false,
+                  "leftValue": "",
+                  "typeValidation": "loose",
+                  "version": 3
+                },
+                "conditions": [
+                  {
+                    "id": "4be05947-1e0d-4e22-ad98-d9cf7b6d8acc",
+                    "leftValue": "={{ $json.query.command  +  \" \" + $json.query.target }}",
+                    "rightValue": "show extinct",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals",
+                      "name": "filter.operator.equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "GET"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": false,
+                  "leftValue": "",
+                  "typeValidation": "loose",
+                  "version": 3
+                },
+                "conditions": [
+                  {
+                    "id": "67bdc375-1a82-4804-8f7f-5b2c15109cb5",
+                    "leftValue": "{{ $json.query.command  +  \" \" + $json.query.target }} ||  {{ $json.body.command + \" \" + $json.body.target }}",
+                    "rightValue": "show extinct",
+                    "operator": {
+                      "type": "string",
+                      "operation": "notEquals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "Bad Query"
+            }
+          ]
+        },
+        "looseTypeValidation": true,
+        "options": {
+          "fallbackOutput": "none",
+          "ignoreCase": true
+        }
+      },
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.4,
+      "position": [
+        48,
+        -32
+      ],
+      "id": "230a4509-35f1-4c9e-a14b-69901019d9a9",
+      "name": "Switch",
+      "notesInFlow": true,
+      "notes": "Command Filter"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api2.cursor.sh/automations/webhook/<REDACTED: Cursor automation webhook id>",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpBearerAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n\n  \"message\": \"Extinct: {{ $json.data[0].commonName }}\\\\nLast recorded date: {{ $json.data[0].lastRecord }}\\\\nLocated in: {{ $json.data[0].location }}\\\\n\\\\n{{ $json.data[0].shortDesc }}\"\n}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        592,
+        -336
+      ],
+      "id": "9d6f417e-3b7d-4b34-bd54-2635dfe6cb4b",
+      "name": "HTTP Send extinct response"
+    },
+    {
+      "parameters": {
+        "url": "https://extinct-api.herokuapp.com/api/v1/animal/",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        336,
+        -256
+      ],
+      "id": "354d816a-947b-479d-9d2c-b8a83cc702ca",
+      "name": "HTTP Get extinct animal"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api2.cursor.sh/automations/webhook/<REDACTED: Cursor automation webhook id>",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpBearerAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n\n  \"message\": \"Bad Query\"\n}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        352,
+        16
+      ],
+      "id": "360a0b68-74e6-4613-a000-b8e41e574597",
+      "name": "HTTP Send extinct response1"
+    }
+  ],
+  "connections": {
+    "When clicking ‘Execute workflow’": {
+      "main": [
+        [
+          {
+            "node": "HTTP Get extinct animal",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Webhook": {
+      "main": [
+        [
+          {
+            "node": "Switch",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Switch",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Switch": {
+      "main": [
+        [
+          {
+            "node": "HTTP Get extinct animal",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "HTTP Get extinct animal",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "HTTP Send extinct response1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HTTP Get extinct animal": {
+      "main": [
+        [
+          {
+            "node": "HTTP Send extinct response",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  }
+}

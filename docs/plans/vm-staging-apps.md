@@ -229,7 +229,8 @@ Proposed hosts are single-level. Production short names (`lds`, `abs`, `home`, `
 - Storage: `local-path` 5Gi at `/home/node/.n8n`.
 - Ingress: `n8n-staging.jameshomelab.org`, service port name `http`.
 - Cloudflare, decided: tunnel route and proxied CNAME for `n8n-staging.jameshomelab.org` on tunnel `vm-staging`. The James-only Access application covers the editor and every other path. A separate Access policy on that same hostname bypasses only `/webhook/*` and `/webhook-test/*`. This is Cloudflare configuration, not an Ingress annotation. `james-n8n.jameshomelab.org` is unchanged. Verify both behaviors before the n8n wave is called done.
-- External: Postgres and the sandbox in this cluster. No production encryption key and no import of production workflows.
+- Workflows: `apps/base/n8n/workflows/` holds the scrubbed command-router export. That directory is not in the base kustomization, so skynet does not import it. Staging Job `n8n-import-workflows` in namespace `n8n-james` imports `apps/vm-staging/n8n/james/workflows/` with `n8n import:workflow --separate --activeState=false`. Both workflows stay inactive. The staging BlueBubbles copy still has `parameters.url` `http://192.168.68.70:1234/api/v1/message/text` on the two send nodes until the mock change. This overlay does not allow egress to that address.
+- External: Postgres and the sandbox in this cluster. No production encryption key. This is not a copy of the production n8n database.
 
 ### audiobookshelf
 
@@ -313,7 +314,7 @@ Per wave, after Ready:
 - DevPod: both pods Running. Each has a 20Gi home and a 10Gi scratch, both Bound on `local-path`. No `smb-uid1000` claim, no NodePort, no devpod hostname on either tunnel. `kubectl` inside the pod lists vm-staging nodes only.
 - HTTP: `curl -sI https://<app>-staging.jameshomelab.org` shows Cloudflare Access, then the empty staging app after login.
 - Linkding and Mealie: a write on staging does not appear at `lds.jameshomelab.org` or `mealie.jameshomelab.org`.
-- n8n: settings show the staging webhook URL. Workflow list is empty. Gloria's host is unchanged. `curl -sI https://n8n-staging.jameshomelab.org/webhook/` and `curl -sI https://n8n-staging.jameshomelab.org/webhook-test/` are not sent to the Access login. `curl -sI https://n8n-staging.jameshomelab.org/` is.
+- n8n: settings show the staging webhook URL. Namespace `n8n-james` has the two inactive command-router workflows from the import Job. Gloria's host is unchanged. `curl -sI https://n8n-staging.jameshomelab.org/webhook/` and `curl -sI https://n8n-staging.jameshomelab.org/webhook-test/` are not sent to the Access login. `curl -sI https://n8n-staging.jameshomelab.org/` is.
 - Mosquitto: no Service of type LoadBalancer in `mosquitto`.
 
 Disk check while the later waves land. The claims are a fraction of 64G and 128G. DevPod (40Gi of homes plus 20Gi of scratch) and the sandbox (20Gi) are the ones to watch:
