@@ -46,3 +46,7 @@ The SOPS file `metadata.name` is `netwatch-to-cursor-report-routine-webhook`. Th
 sops apps/skynet/netwatch/netwatch-to-cursor-report-routine-webhook-secret.yaml
 # set stringData.url and stringData.token, then save (sops re-encrypts)
 ```
+
+## Staging
+
+vm-staging does not use this secret. CronJob `netwatch-monthly-report` there reads `netwatch-to-cursor-staging-report-routine-webhook` (`url`, `token`), a staging Cursor report routine. The base `report.awk` still writes `[Skynet]`. The staging Job copies the scripts to `/tmp` and rewrites that subject to `[Staging]`, and prefixes the markdown title, before `report.sh` runs. The production file is unchanged.
