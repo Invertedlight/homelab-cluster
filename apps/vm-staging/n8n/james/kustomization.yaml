@@ -1,4 +1,8 @@
 # Staging James n8n. No Gloria overlay, no BlueBubbles egress.
+# Namespace on this cluster is n8n-james.
+# Job n8n-import-workflows imports apps/vm-staging/n8n/james/workflows
+# and leaves both workflows inactive. The BlueBubbles copy still names
+# 192.168.68.70; nothing in this overlay allows egress there.
 # Logical dumps go to a 5Gi local-path-workers claim, not NAS SMB.
 # n8n-credentials reuses the password already in
 # apps/vm-staging/database/homelab-postgres-n8n-james-secret.yaml.
@@ -18,6 +22,12 @@ resources:
   - n8n-backup-pvc.yaml
   - n8n-credentials-secret.yaml
   - brave-search-api-secret.yaml
+  - import-workflows-job.yaml
+configMapGenerator:
+  - name: n8n-workflows
+    files:
+      - command-router-bluebubbles.json=workflows/command-router-bluebubbles.json
+      - command-router-cursor-webhook.json=workflows/command-router-cursor-webhook.json
 patches:
   - target:
       group: apps
