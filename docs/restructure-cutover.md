@@ -17,6 +17,12 @@ The rest of this document is the record of how the cutover was done, including w
 
 `clusters/vm-staging` is not on the production Flux path and was not bootstrapped.
 
+## Production monitoring Kustomization (current)
+
+The production object in `clusters/skynet/monitoring.yaml` is still named `monitoring-controlers`. `spec.prune` is `false`. `spec.deletionPolicy` is unset. `spec.path` is `./monitoring/controllers/skynet`.
+
+kustomize-controller v1.10.2 (`clusters/skynet/flux-system/gotk-components.yaml`) treats an empty deletion policy as `MirrorPrune`. With that policy, deleting the Kustomization leaves its `status.inventory` in place when `spec.prune` is `false`. Leave `prune` false until the rename has reconciled. `monitoring-configs` does not depend on this object. vm-staging is unchanged.
+
 ## Why the old path has to keep building
 
 This section describes the cluster before 2026-11-10.
