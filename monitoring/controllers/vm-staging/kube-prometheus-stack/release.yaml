@@ -485,9 +485,9 @@ spec:
       resources:
         requests:
           cpu: 50m
-          memory: 128Mi
+          memory: 256Mi
         limits:
-          memory: 384Mi
+          memory: 768Mi
       # Same size as production. Staging has no Longhorn; local-path-workers
       # keeps the claim off the control-plane disks.
       persistence:
