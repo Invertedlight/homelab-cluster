@@ -19,9 +19,11 @@ The rest of this document is the record of how the cutover was done, including w
 
 ## Production monitoring Kustomization (current)
 
-The production object in `clusters/skynet/monitoring.yaml` is still named `monitoring-controlers`. `spec.prune` is `false`. `spec.deletionPolicy` is unset. `spec.path` is `./monitoring/controllers/skynet`.
+The production object in `clusters/skynet/monitoring.yaml` is named `monitoring-controllers`. `spec.prune` is `true`. `spec.deletionPolicy` is unset. `spec.path` is `./monitoring/controllers/skynet`, the same path the misspelled object applied.
 
-kustomize-controller v1.10.2 (`clusters/skynet/flux-system/gotk-components.yaml`) treats an empty deletion policy as `MirrorPrune`. With that policy, deleting the Kustomization leaves its `status.inventory` in place when `spec.prune` is `false`. Leave `prune` false until the rename has reconciled. `monitoring-configs` does not depend on this object. vm-staging is unchanged.
+`flux-system` deletes `monitoring-controlers` when that name leaves the build. kustomize-controller v1.10.2 (`clusters/skynet/flux-system/gotk-components.yaml`) then runs the finalizer. With `spec.prune: false` and the default `MirrorPrune` policy, the finalizer leaves `status.inventory` in place. The new object applies the same path with server-side apply and sets `kustomize.toolkit.fluxcd.io/name` and `kustomize.toolkit.fluxcd.io/namespace` to itself. `monitoring-configs` on skynet has no `dependsOn` entry. vm-staging already used `monitoring-controllers` and was left unchanged.
+
+The commands in the cutover record below use `monitoring-controlers` because that was the live name on 2026-11-10.
 
 ## Why the old path has to keep building
 
@@ -44,7 +46,7 @@ Prune is `true` on every production Kustomization in this repo:
 | `monitoring-controlers` | `flux-system` | `./monitoring/controllers/staging` | true |
 | `monitoring-configs` | `flux-system` | `./monitoring/configs/staging` | true |
 
-`monitoring-controlers` is misspelled in the live object. This PR keeps that name. Renaming a Kustomization deletes the old object. With `prune: true` (deletion policy `MirrorPrune`, the default) deleting it garbage-collects everything in its `status.inventory`. That includes Deployments, PVCs, and namespaces for `apps`, and it includes Flux's own controllers if `flux-system` is deleted or drops out of the build.
+`monitoring-controlers` was the live name during this cutover, and this cutover kept it. Renaming a Kustomization deletes the old object. With `prune: true` (deletion policy `MirrorPrune`, the default) deleting it garbage-collects everything in its `status.inventory`. That includes Deployments, PVCs, and namespaces for `apps`, and it includes Flux's own controllers if `flux-system` is deleted or drops out of the build.
 
 There is no root `kustomization.yaml` on `main` today. kustomize-controller generates one the same way as `kustomize create --autodetect --recursive`. Hidden files (`.sops.yaml`) are skipped. A subdirectory that already has a kustomization is included as one resource. The generated list for `clusters/staging` is:
 
