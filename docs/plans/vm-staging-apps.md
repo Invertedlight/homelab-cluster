@@ -97,7 +97,7 @@ These bases apply on skynet today. A staging kustomization can patch them. Movin
 | `apps/base/mosquitto` | Service type is `LoadBalancer`. vm-staging has no kube-vip. This repo does not record whether k3s ServiceLB was disabled. A LoadBalancer can publish TCP 1883 on the node addresses in the same LAN as production. | Patch the Service to `ClusterIP`. |
 | `apps/base/audiobookshelf` | The Deployment mounts `audiobookshelf-library-smb`. The backup CronJob writes to that claim. | Delete the SMB claim, the backup CronJob, and the two classless PVCs. Add an empty `local-path` library. Metadata is a separate `local-path` 5Gi claim. |
 | `apps/base/devpod` | Home is `longhorn` 20Gi. Scratch is one shared `smb-uid1000` 500Gi claim (`devpod-scratch-raidshare`). Quota allows 3Ti of claims. GitHub token is the production secret. The nodeport controller publishes SSH on the nodes. | `local-path` homes, 20Gi. Replace the shared scratch claim with a 10Gi `local-path` volumeClaimTemplate per replica. Drop `nodeport-controller.yaml`. Lower `requests.storage` from 3Ti to 80Gi (planned claims are 60Gi). New GitHub token. |
-| `apps/base/netwatch` | Log is `longhorn`. The monthly job POSTs `netwatch-to-cursor-report-routine-webhook`, and the report text is prefixed `[Skynet]` (`apps/base/netwatch/report.awk`). | `local-path` 1Gi log. New webhook secret whose `url` stays the placeholder, so `report.sh` writes the file and skips the POST. |
+| `apps/base/netwatch` | Log is `longhorn`. The monthly job POSTs `netwatch-to-cursor-report-routine-webhook`, and the report text is prefixed `[Skynet]` (`apps/base/netwatch/report.awk`). | `local-path` 1Gi log. CronJob reads Secret `netwatch-to-cursor-staging-report-routine-webhook` (`url`, `token`) and rewrites the subject to `[Staging]` before `report.sh` runs. The base `report.awk` stays `[Skynet]`. |
 | `apps/base/n8n-sandbox` | API and Docker data root use `longhorn`. The runner requires `skynet-wrk-01` through `skynet-wrk-04`. The SearXNG Ingress host is `searxng.jameshomelab.org`. | `local-path` at the same 1Gi and 20Gi. Drop the skynet hostnames and prefer workers. Host becomes `searxng-staging.jameshomelab.org`. New auth and SearXNG secrets. |
 
 The linkding Deployment and the audiobookshelf Deployment set no CPU or memory requests. Staging adds requests `cpu: 50m`, `memory: 128Mi`, and a memory limit of `512Mi` on those two. Other apps keep the requests and limits already in the base. DevPod stays at 2 replicas. Postgres stays at 3 instances. Other apps stay at 1 replica. n8n-sandbox keeps the chart's runner limits (4 CPU, 6Gi). Those limits fit a worker; they are not a reason to shrink the disk claims.
@@ -116,7 +116,7 @@ Decided. The staging master list matches `apps/skynet/kustomization.yaml`.
 | node-red | In. |
 | n8n | In for James only (`n8n-james` / `n8n_james`). |
 | audiobookshelf | In. Empty library on `local-path`. |
-| netwatch | In. Local log. SMS send stays off. |
+| netwatch | In. Local log. Monthly report posts to the staging Cursor report routine with a `[Staging]` subject. |
 | n8n-sandbox | In. Staging n8n only. |
 | devpod | In. `local-path` homes and a 10Gi `local-path` scratch per replica. No external SSH. |
 | n8n Gloria | Out. No overlay, no role, no secret, no host. Her instance stays on skynet. |
@@ -244,7 +244,7 @@ Proposed hosts are single-level. Production short names (`lds`, `abs`, `home`, `
 ### netwatch
 
 - Overlay: `apps/vm-staging/netwatch`, base `apps/base/netwatch`. Remove the skynet worker affinity. Patch PVC `netwatch-data` from `longhorn` to `local-path`, size stays 1Gi.
-- Isolation: the probe still watches gateway `192.168.68.1` and the public resolvers in `netwatch-config`, because those are the house network, not the skynet cluster. The monthly report must not page. Secret `netwatch-to-cursor-report-routine-webhook` (`url`, `token`) is a new file encrypted to the vm-staging age key, with `url` left as the placeholder `report.sh` already treats as "do not send". Do not copy `apps/skynet/netwatch/netwatch-to-cursor-report-routine-webhook-secret.yaml`. That file is the production Cursor report-routine webhook (`apps/base/netwatch/README.md`), not n8n. The report text is prefixed `[Skynet]` in `apps/base/netwatch/report.awk`. With the POST skipped, that string stays on the local report file only.
+- Isolation: the probe still watches gateway `192.168.68.1` and the public resolvers in `netwatch-config`, because those are the house network, not the skynet cluster. The monthly report posts to Secret `netwatch-to-cursor-staging-report-routine-webhook` (`url`, `token`), a staging Cursor report routine, not the production secret and not n8n. Do not copy `apps/skynet/netwatch/netwatch-to-cursor-report-routine-webhook-secret.yaml`. The base report is prefixed `[Skynet]` in `apps/base/netwatch/report.awk`. The staging CronJob rewrites that subject to `[Staging]` and prefixes the markdown title before `report.sh` runs, so the base file stays unchanged.
 - Storage: `local-path` 1Gi. No Ingress.
 - Cloudflare: none. No production alert channel.
 - External: the gateway and the public probes. No skynet API, no production n8n, no Alertmanager.
@@ -308,7 +308,7 @@ Per wave, after Ready:
 - Database: Cluster `homelab-postgres` reports 3 instances, `storageClass` `local-path`, 5Gi. No ObjectStore, no `homelab-postgres-backup-smb`, no Garage secret, no Gloria role.
 - Apps: each pod Running, each PVC `local-path` and Bound. No PVC with `storageClassName` `longhorn`, `smb`, or `smb-uid1000`.
 - Audiobookshelf: the library mount is empty. `abs.jameshomelab.org` still serves the production library.
-- netwatch: the monthly job log says the SMS was skipped. No text arrives from the production webhook.
+- netwatch: the monthly job writes the report and POSTs it to the staging Cursor report routine. The message starts with `[Staging]`. No text arrives from the production webhook.
 - n8n-sandbox: the runner is not on a `skynet-wrk-*` node. SearXNG answers on `searxng-staging.jameshomelab.org` after Access, and `searxng.jameshomelab.org` is unchanged.
 - DevPod: both pods Running. Each has a 20Gi home and a 10Gi scratch, both Bound on `local-path`. No `smb-uid1000` claim, no NodePort, no devpod hostname on either tunnel. `kubectl` inside the pod lists vm-staging nodes only.
 - HTTP: `curl -sI https://<app>-staging.jameshomelab.org` shows Cloudflare Access, then the empty staging app after login.
@@ -349,7 +349,7 @@ If a wave is bad and the earlier waves are fine, revert only that commit so the 
 The include list is decided. So are DevPod SSH, DevPod scratch, the Brave Search key, the n8n Access webhook bypass, and the slim monitoring stack. Still open:
 
 1. Which `<name>.jameshomelab.org` records already have a vm-staging tunnel rule, a proxied CNAME, and a James-only Access app? Use those names in the Ingress when they differ from the proposed `<app>-staging` names. This includes `audiobookshelf-staging` and `searxng-staging`. DevPod is not on that list: it has no tunnel route. `n8n-staging.jameshomelab.org` also needs the webhook bypass policy below.
-2. netwatch: the plan stores the report and does not POST. If a copy should be sent, the URL has to be a staging Cursor routine webhook, and the `[Skynet]` prefix in `report.awk` has to be patched first. The production `netwatch-to-cursor-report-routine-webhook` stays unused.
+2. netwatch: decided. The monthly job POSTs to `netwatch-to-cursor-staging-report-routine-webhook`. The staging subject is `[Staging]`. The production secret stays unused on this cluster. The base `report.awk` is unchanged.
 3. Is any staging backup wanted? The recommendation is none. A later backup would be a `local-path` claim on this cluster, not Garage bucket `cnpg` and not `//192.168.68.70/PVC`.
 4. Mosquitto stays ClusterIP. Is a LAN LoadBalancer wanted later, on a port that is not the production broker?
 5. Mealie: confirm the first-account step (temporary `ALLOW_SIGNUP=true`) matches how this Mealie image behaves at `v3.30.0`.

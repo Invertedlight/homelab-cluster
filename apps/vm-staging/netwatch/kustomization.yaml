@@ -1,12 +1,13 @@
-# Local log only. report.sh skips the POST when url or token is empty or
-# starts with PLACEHOLDER (apps/base/netwatch/report.sh). These values are
-# not the production webhook. The monthly job still writes the report file.
+# Monthly report posts to Secret netwatch-to-cursor-staging-report-routine-webhook
+# (keys url, token). That Secret is not in git until it is encrypted to the
+# vm-staging age recipient. The production secret of the same caller is not
+# mounted here. Before report.sh runs, the Job copies the scripts to /tmp and
+# rewrites the [Skynet] subject to [Staging], and prefixes the markdown title.
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 namespace: netwatch
 resources:
   - ../../base/netwatch
-  - netwatch-to-cursor-report-routine-webhook-secret.yaml
 patches:
   - target:
       group: apps
@@ -49,10 +50,27 @@ patches:
       kind: CronJob
       name: netwatch-monthly-report
     patch: |-
-      # The probe deployment still records outages. This monthly file is optional.
+      - op: replace
+        path: /spec/jobTemplate/spec/template/spec/containers/0/command
+        value:
+          - /bin/sh
+          - -c
       - op: add
-        path: /spec/suspend
-        value: true
+        path: /spec/jobTemplate/spec/template/spec/containers/0/args
+        value:
+          - |
+            set -eu
+            cp /scripts/time.awk /scripts/report.sh /tmp/
+            sed -e 's/\[Skynet\]/[Staging]/g' \
+                -e 's/# Internet outage report/# [Staging] Internet outage report/' \
+                /scripts/report.awk > /tmp/report.awk
+            exec /bin/sh /tmp/report.sh
+      - op: replace
+        path: /spec/jobTemplate/spec/template/spec/containers/0/env/3/valueFrom/secretKeyRef/name
+        value: netwatch-to-cursor-staging-report-routine-webhook
+      - op: replace
+        path: /spec/jobTemplate/spec/template/spec/containers/0/env/4/valueFrom/secretKeyRef/name
+        value: netwatch-to-cursor-staging-report-routine-webhook
       - op: replace
         path: /spec/jobTemplate/spec/template/spec/affinity/nodeAffinity
         value:
