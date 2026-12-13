@@ -17,6 +17,10 @@
 # - local-path-workers: StorageClass for the k3s local-path provisioner.
 #   WaitForFirstConsumer and allowedTopologies limit new volumes to
 #   staging-wrk-01..03. The provisioner ConfigMap stays unmanaged.
+# - kjobs: morning and evening email triage. Posts to Secret
+#   kjobs-to-cursor-staging-triage-routine-webhook. That Secret is not
+#   in git until it is encrypted to the vm-staging age recipient. This
+#   directory does not include the production triage secret.
 #
 # Left out:
 # - kube-vip: base address is 192.168.68.40 on eno1. Staging VIP is
@@ -32,7 +36,6 @@
 # - cnpg-barman-plugin: waits on the CNPG operator, which is not listed yet,
 #   and its backups need object storage this cluster does not have.
 # - renovate: production token, and it opens pull requests against this repo.
-# - kjobs: production kjobs-to-cursor-triage-routine-webhook Secret.
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 resources:
@@ -41,6 +44,7 @@ resources:
   - ../base/kured
   - cloudflared
   - local-path-workers-storageclass.yaml
+  - kjobs
 patches:
   # kured stays a DaemonSet, including on the control plane, so Sunday
   # reboots still reach the servers. A 32Mi limit (PR 177) made each server
