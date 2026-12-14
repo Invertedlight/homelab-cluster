@@ -1,11 +1,12 @@
 # Staging email triage. Does not include the production Secret
 # kjobs-to-cursor-triage-routine-webhook. The CronJobs read
 # kjobs-to-cursor-staging-triage-routine-webhook (keys URL, KEY).
-# Encrypt that file here, with the vm-staging age key, then add it
-# under resources.
+# That Secret is SOPS-encrypted here with the vm-staging age key.
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
+namespace: kjobs
 resources:
   - namespace.yaml
   - morning-email-cronjob.yaml
   - evening-email-cronjob.yaml
+  - kjobs-to-cursor-staging-triage-routine-webhook-secret.yaml
