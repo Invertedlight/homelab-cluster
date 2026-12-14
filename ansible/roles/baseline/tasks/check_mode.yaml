@@ -5,16 +5,16 @@
 
 - name: Record which baseline units are already installed
   ansible.builtin.set_fact:
-    baseline_timesyncd_ready: "{{ ('systemd-timesyncd' in ansible_facts['packages']) or ('systemd-timesyncd.service' in ansible_facts['services']) }}"
+    baseline_time_service_ready: "{{ (baseline_time_package in ansible_facts['packages']) or (baseline_time_unit in ansible_facts['services']) }}"
     baseline_iscsid_ready: "{{ ('open-iscsi' in ansible_facts['packages']) or ('iscsid.service' in ansible_facts['services']) }}"
 
-- name: Report that an apply would enable systemd-timesyncd
+- name: Report that an apply would enable the selected time service
   ansible.builtin.debug:
     msg: >-
-      systemd-timesyncd.service is not on this host yet.
-      An apply installs systemd-timesyncd, then enables and starts the unit.
+      {{ baseline_time_unit }} is not on this host yet.
+      An apply installs {{ baseline_time_package }}, then enables and starts the unit.
       Check mode skips that enable because the package install was only simulated.
-  when: not (baseline_timesyncd_ready | bool)
+  when: not (baseline_time_service_ready | bool)
 
 - name: Report that an apply would enable iscsid
   ansible.builtin.debug:

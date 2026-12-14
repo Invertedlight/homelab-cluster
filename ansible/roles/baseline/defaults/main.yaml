@@ -9,7 +9,28 @@ baseline_packages:
   - open-iscsi
   - nfs-common
   - jq
-  - systemd-timesyncd
+
+# Time service. chrony and systemd-timesyncd both provide and conflict with
+# time-daemon, so installing one removes the other.
+# baseline_time_service picks which one the baseline installs and enables:
+#   chrony    - install chrony, enable chrony.service (default)
+#   timesyncd - install systemd-timesyncd, enable systemd-timesyncd.service
+# The default is chrony because six of the seven production nodes run chrony
+# (skynet-cp-01..03, skynet-wrk-01, skynet-wrk-02, skynet-wrk-04).
+# skynet-wrk-03 runs systemd-timesyncd and overrides this in its host_vars.
+# Before 2026-12-13 the role always installed systemd-timesyncd, which would
+# have removed chrony from those six nodes.
+# The role does not manage NTP servers. chrony keeps the Ubuntu pools in
+# /etc/chrony/sources.d/ubuntu-ntp-pools.sources, and timesyncd keeps its
+# own defaults.
+baseline_time_service: chrony
+baseline_time_services:
+  chrony:
+    package: chrony
+    unit: chrony.service
+  timesyncd:
+    package: systemd-timesyncd
+    unit: systemd-timesyncd.service
 
 baseline_timezone: America/Chicago
 
