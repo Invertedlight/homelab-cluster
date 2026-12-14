@@ -87,6 +87,10 @@ baseline_kernel_abi_holds:
   - linux-image-7.0.0-48-generic
   - linux-modules-7.0.0-48-generic
   - linux-headers-7.0.0-48-generic
+  # The common headers package. It is installed on every production node but
+  # was not held (checked 2026-12-14), while the older kernels' common headers
+  # were held by hand. Held here so the target's headers stay at 7.0.0-48.48.
+  - linux-headers-7.0.0-48
 
 baseline_kernel_generic_packages:
   - linux-image-generic=7.0.0-48.48
