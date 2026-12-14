@@ -13,14 +13,27 @@
       {{ ansible_facts['distribution_version'] | default('unknown') }}
       hostname {{ ansible_facts['hostname'] | default('unknown') }}.
 
+- name: Require a known time service
+  ansible.builtin.assert:
+    that:
+      - baseline_time_service in baseline_time_services
+    fail_msg: >-
+      baseline_time_service is {{ baseline_time_service }} on
+      {{ inventory_hostname }}. Use chrony or timesyncd.
+
+- name: Select the time service package and unit
+  ansible.builtin.set_fact:
+    baseline_time_package: "{{ baseline_time_services[baseline_time_service].package }}"
+    baseline_time_unit: "{{ baseline_time_services[baseline_time_service].unit }}"
+
 - name: Update the apt cache
   ansible.builtin.apt:
     update_cache: true
     cache_valid_time: 3600
 
-- name: Install baseline packages
+- name: Install baseline packages and the selected time service
   ansible.builtin.apt:
-    name: "{{ baseline_packages }}"
+    name: "{{ baseline_packages + [baseline_time_package] }}"
     state: present
 
 - name: Set the time zone
@@ -49,14 +62,14 @@
   ansible.builtin.include_tasks: check_mode.yaml
   when: ansible_check_mode
 
-- name: Enable systemd-timesyncd
+- name: Enable the selected time service
   ansible.builtin.systemd:
-    name: systemd-timesyncd.service
+    name: "{{ baseline_time_unit }}"
     enabled: true
     state: started
   when: >-
     not ansible_check_mode
-    or (baseline_timesyncd_ready | default(true) | bool)
+    or (baseline_time_service_ready | default(true) | bool)
 
 - name: Install the containerd default AppArmor profile with the stacked-peer rules
   ansible.builtin.copy:
