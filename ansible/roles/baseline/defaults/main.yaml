@@ -18,11 +18,20 @@ baseline_timezone: America/Chicago
 baseline_kernel_reboot: false
 baseline_kernel_reboot_force: false
 
-# AppArmor SIGURG workaround (kernel 7.0.0-42+, LP #2172640). The containerd
-# default profile in files/cri-containerd.apparmor.d now allows the stacked peer
-# cri-containerd.apparmor.d//&unconfined (backport of containerd #14590), so the
-# sysctl override is off by default and nodes keep the kernel default of 1.
-# Set true per host to keep kernel.apparmor_restrict_unprivileged_unconfined = 0.
+# AppArmor unconfined-restriction workaround. The role default is off.
+# kernel.apparmor_restrict_unprivileged_unconfined = 0 is set for production
+# through group_vars/skynet.yaml and is turned off again for skynet-wrk-04 in
+# host_vars/skynet-wrk-04.yaml (standing rule: no sysctl changes on wrk-04).
+#
+# Why it is on: the patched containerd profile in files/cri-containerd.apparmor.d
+# fixes the SIGURG regression (kernel 7.0.0-42+, LP #2172640), but it does not
+# stop a host AppArmor profile from attaching inside a container. With the
+# sysctl at Ubuntu's default of 1, runc's switch into cri-containerd.apparmor.d
+# is stacked (cri-containerd.apparmor.d//&unconfined), so /etc/apparmor.d/mosquitto
+# attaches to /usr/sbin/mosquitto and blocks its config file. Production
+# mosquitto crash-looped after the 2026-12-13 kured reboots for that reason.
+# With the sysctl at 0 the file below sets it at every boot, after
+# /usr/lib/sysctl.d/10-apparmor.conf.
 baseline_apparmor_unconfined_workaround: false
 
 # Install and load the patched containerd default AppArmor profile. apparmor.service
