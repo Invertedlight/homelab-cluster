@@ -5,12 +5,12 @@
       - ansible_facts['distribution'] == "Ubuntu"
       - ansible_facts['distribution_version'] is match('^26\\.04')
       - ansible_facts['distribution_release'] == "resolute"
-      - baseline_kernel_target == "7.0.0-43-generic"
+      - baseline_kernel_target == "7.0.0-48-generic"
       - baseline_kernel_metapackage_family in ['generic', 'hwe']
       - "'7.0.0-42' not in (baseline_kernel_abi_packages + baseline_kernel_generic_packages + baseline_kernel_hwe_2604_packages) | join(' ')"
     fail_msg: >-
       Refusing the kernel pin. {{ inventory_hostname }} must be Ubuntu 26.04
-      (resolute) and the pin must be 7.0.0-43-generic, never 7.0.0-42.
+      (resolute) and the pin must be 7.0.0-48-generic, never 7.0.0-42.
 
 - name: Read installed packages
   ansible.builtin.package_facts:
@@ -38,7 +38,7 @@
       Refusing to leave linux-image-7.0.0-42-generic installed on
       {{ inventory_hostname }} (dpkg status
       {{ baseline_kernel_42.stdout | trim }}). Remove it by hand before
-      pinning 7.0.0-43.
+      pinning 7.0.0-48.
   when:
     - baseline_kernel_42.rc == 0
     - >-
@@ -111,10 +111,15 @@
       family={{ baseline_kernel_metapackage_family }}
       reboot={{ (ansible_facts['kernel'] != baseline_kernel_target) | ternary('yes', 'no') }}
 
-- name: Install the pinned 7.0.0-43 kernel packages
+# The metapackages are held on the production nodes at 7.0.0-44.44. Moving
+# them to 7.0.0-48.48 changes a held package, which apt refuses under -y
+# unless --allow-change-held-packages is given. The dpkg hold itself stays
+# in place, and the hold tasks below set it again.
+- name: Install the pinned 7.0.0-48 kernel packages
   ansible.builtin.apt:
     name: "{{ baseline_kernel_abi_packages + baseline_kernel_meta_install }}"
     state: present
+    allow_change_held_packages: true
     update_cache: true
     cache_valid_time: 3600
 
@@ -179,7 +184,7 @@
     force: false
   when: not (baseline_grub_pinned | bool)
 
-- name: Pin GRUB to the 7.0.0-43 advanced menu entry
+- name: Pin GRUB to the 7.0.0-48 advanced menu entry
   ansible.builtin.lineinfile:
     path: /etc/default/grub
     regexp: '^#?GRUB_DEFAULT='
@@ -217,7 +222,7 @@
 - name: Reboot into the pinned kernel
   ansible.builtin.reboot:
     reboot_timeout: 900
-    msg: Reboot into 7.0.0-43-generic
+    msg: Reboot into 7.0.0-48-generic
   when:
     - baseline_kernel_reboot | bool
     - >-

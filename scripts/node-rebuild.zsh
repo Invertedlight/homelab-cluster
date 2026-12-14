@@ -14,7 +14,7 @@ Actions:
   check      Run the baseline playbook in check mode.
   prepare    Evict, drain, uninstall k3s, and delete the node.
              Requires confirm_node_rebuild=rebuild-one-node.
-  baseline   Ubuntu baseline. Pass reboot to boot 7.0.0-43-generic.
+  baseline   Ubuntu baseline. Pass reboot to boot 7.0.0-48-generic.
   join       Join the existing cluster.
   packages   os-unattended-upgrades and k3s-upstream-resolv.
   finish     Uncordon and remove maintenance=true.
@@ -179,7 +179,7 @@ if [ "$mode" = "plan" ]; then
   printf '# 1. Prepare. Set confirm_node_rebuild=rebuild-one-node in the environment.\n'
   run_prepare
   printf '# 2. Install Ubuntu Server 26.04 by hand. Set the hostname, Deco reservation, and AdGuard DNS.\n'
-  printf '# 3. Baseline. Add reboot when uname -r is not 7.0.0-43-generic and k3s is not installed.\n'
+  printf '# 3. Baseline. Add reboot when uname -r is not 7.0.0-48-generic and k3s is not installed.\n'
   run_baseline
   printf '# 4. Join the existing cluster through https://192.168.68.40:6443.\n'
   run_join

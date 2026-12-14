@@ -35,7 +35,7 @@ baseline_time_services:
 baseline_timezone: America/Chicago
 
 # Reboot only when the operator passes -e baseline_kernel_reboot=true.
-# A node that already runs 7.0.0-43-generic is not rebooted.
+# A node that already runs 7.0.0-48-generic is not rebooted.
 baseline_kernel_reboot: false
 baseline_kernel_reboot_force: false
 
@@ -71,23 +71,23 @@ baseline_containerd_apparmor_profile: true
 # lived only there until 2026-12-13. Keep it enabled; never set AFTERG3_EN back.
 baseline_afterg3_autopoweron: false
 
-baseline_kernel_target: 7.0.0-43-generic
-baseline_kernel_package_version: 7.0.0-43.43
+baseline_kernel_target: 7.0.0-48-generic
+baseline_kernel_package_version: 7.0.0-48.48
 
 baseline_kernel_abi_packages:
-  - linux-image-7.0.0-43-generic=7.0.0-43.43
-  - linux-modules-7.0.0-43-generic=7.0.0-43.43
-  - linux-headers-7.0.0-43-generic=7.0.0-43.43
+  - linux-image-7.0.0-48-generic=7.0.0-48.48
+  - linux-modules-7.0.0-48-generic=7.0.0-48.48
+  - linux-headers-7.0.0-48-generic=7.0.0-48.48
 
 baseline_kernel_abi_holds:
-  - linux-image-7.0.0-43-generic
-  - linux-modules-7.0.0-43-generic
-  - linux-headers-7.0.0-43-generic
+  - linux-image-7.0.0-48-generic
+  - linux-modules-7.0.0-48-generic
+  - linux-headers-7.0.0-48-generic
 
 baseline_kernel_generic_packages:
-  - linux-image-generic=7.0.0-43.43
-  - linux-headers-generic=7.0.0-43.43
-  - linux-generic=7.0.0-43.43
+  - linux-image-generic=7.0.0-48.48
+  - linux-headers-generic=7.0.0-48.48
+  - linux-generic=7.0.0-48.48
 
 baseline_kernel_generic_holds:
   - linux-image-generic
@@ -95,9 +95,9 @@ baseline_kernel_generic_holds:
   - linux-generic
 
 baseline_kernel_hwe_2604_packages:
-  - linux-image-generic-hwe-26.04=7.0.0-43.43
-  - linux-headers-generic-hwe-26.04=7.0.0-43.43
-  - linux-generic-hwe-26.04=7.0.0-43.43
+  - linux-image-generic-hwe-26.04=7.0.0-48.48
+  - linux-headers-generic-hwe-26.04=7.0.0-48.48
+  - linux-generic-hwe-26.04=7.0.0-48.48
 
 baseline_kernel_hwe_2604_holds:
   - linux-image-generic-hwe-26.04
@@ -112,4 +112,4 @@ baseline_kernel_hwe_2404_holds:
   - linux-generic-hwe-24.04
 
 baseline_grub_default: >-
-  GRUB_DEFAULT="Advanced options for Ubuntu>Ubuntu, with Linux 7.0.0-43-generic"
+  GRUB_DEFAULT="Advanced options for Ubuntu>Ubuntu, with Linux 7.0.0-48-generic"
