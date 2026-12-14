@@ -45,6 +45,28 @@ is monitored with a weekly battery analysis, so expect its plug to cycle. When a
 or renaming a node, rerun the bootstrap below. See `docs/k3s-ha-runbook.md` for the
 worker replacement procedure.
 
+### wrk-04 nightly update job (plug control)
+
+Ubuntu's `apt-daily-upgrade.service` has `ConditionACPower=true`, and `unattended-upgrade`
+itself stops with "System is on battery power". Because wrk-04's plug is often OFF during the
+battery cycle, its automatic updates were skipped on 2026-12-13 and 2026-12-14. A separate job on the
+Mac mini now runs the updates with the plug held on:
+
+| Item | Value |
+| --- | --- |
+| Script | `~/bin/wrk04-nightly-update.sh` (Mac mini, `cyberstar`; not in Git, like the other wrk-04 battery scripts) |
+| Schedule | LaunchAgent `local.wrk04-nightly-update`, daily 05:15 America/Chicago (before the 06:00 `apt-daily-upgrade.timer`) |
+| Log | `~/.wrk04-nightly/nightly.log` on the mini; copy of the script and plist in `~/wrk04bk/nightly-update/` |
+
+Each run records the plug state, switches the plug ON, waits for `ADP1/online=1` (up to 180 s),
+runs `apt-get update` and `unattended-upgrade -v` over `ssh skynet-wrk-04` (existing holds and
+`50unattended-upgrades` apply; it never reboots), then returns the plug to its prior state. Restore
+is skipped, and the plug is left ON, when the voltage is below 11.8 V or wrk-04 cannot be read, so the
+battery automation (`battery-test-guard`, `battery-plug.sh` volt2080 cycle) stays in charge of the
+charge cycle. The run is skipped when the node is labelled `maintenance=true`, `battery-recal-plug`
+is running, or `battery-plug.sh` has an unverified switch pending. Failures alert through the
+same iMessage path as `battery-plug.sh`. Manual runs of `apt` on wrk-04 follow the same rule: put the plug on AC first, then restore it.
+
 ## One-time host bootstrap (required)
 
 Flux cannot configure apt on the nodes. Run once per cluster (or after adding a node).
