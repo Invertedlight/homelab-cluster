@@ -14,7 +14,7 @@ The rebuilt VM disks are 64G on each control-plane node and 128G on each worker.
 
 Flux is bootstrapped at `clusters/vm-staging`. `clusters/vm-staging/kustomization.yaml` lists `flux-system` and `infrastructure.yaml` only. `monitoring.yaml`, `database-operator.yaml`, and `apps.yaml` are in that directory and are not applied. `apps/vm-staging/kustomization.yaml` is `resources: []`.
 
-`infrastructure-controller` builds `infrastructure/controllers/vm-staging`: cert-manager (controller only, ServiceMonitor off), cloudflared for tunnel `vm-staging`, the CoreDNS search-domain rewrite, and kured. The same file leaves out kube-vip, the production wildcard certificate, csi-smb, Garage, Longhorn, the barman plugin, Renovate, and kjobs, and it records that k3s already ships Traefik. The only StorageClass this plan uses is the k3s `local-path` class.
+`infrastructure-controller` builds `infrastructure/controllers/vm-staging`: cert-manager (controller only, ServiceMonitor off), cloudflared for tunnel `vm-staging`, the CoreDNS search-domain rewrite, kured, and the staging email-triage CronJobs. Those jobs post to Secret `kjobs-to-cursor-staging-triage-routine-webhook` and prefix the JSON `source` with `[Staging]`. They do not mount the production secret. The same file leaves out kube-vip, the production wildcard certificate, csi-smb, Garage, Longhorn, the barman plugin, and Renovate, and it records that k3s already ships Traefik. The only StorageClass this plan uses is the k3s `local-path` class.
 
 ## 1. Layout
 
