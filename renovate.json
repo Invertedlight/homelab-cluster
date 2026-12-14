@@ -25,7 +25,7 @@
   },
   "packageRules": [
     {
-      "description": "vm-staging is in scope with skynet: apps/vm-staging, clusters/vm-staging, infrastructure/controllers/vm-staging, and monitoring controllers and configs for vm-staging, plus the shared bases. The same chart or image in both trees stays on one branch. No path-specific branch prefix.",
+      "description": "vm-staging is in scope with skynet: apps/vm-staging, clusters/vm-staging, infrastructure/controllers/vm-staging, and monitoring controllers and configs for vm-staging, plus the shared bases. minimumReleaseAge is 3 days for all of these paths. Staging and production are split into separate PRs by the path rules at the end of packageRules.",
       "matchFileNames": [
         "apps/base/**",
         "apps/skynet/**",
@@ -44,7 +44,7 @@
       "minimumReleaseAge": "3 days"
     },
     {
-      "description": "Batch digest and patch updates from skynet and vm-staging into one Monday PR titled weekly minor-noise. Major updates stay separate. Minor updates stay separate because they are not in this group. The app images listed here stay separate and are not automerged, including a vm-staging copy of the same image. The Renovate image is handled by the next rule.",
+      "description": "Batch digest and patch updates into Monday PRs titled weekly minor-noise, one for staging and one for production (split by the path rules at the end of packageRules). Major updates stay separate. Minor updates stay separate because they are not in this group. The app images listed here stay separate and are not automerged, including a vm-staging copy of the same image. The Renovate image is handled by the next rule.",
       "matchUpdateTypes": ["digest", "patch"],
       "matchPackageNames": [
         "!renovate/renovate",
@@ -71,8 +71,7 @@
         "commitMessagePrefix": "weekly minor-noise",
         "commitMessageAction": "",
         "commitMessageTopic": "",
-        "commitMessageExtra": "",
-        "commitMessageSuffix": ""
+        "commitMessageExtra": ""
       }
     },
     {
@@ -87,6 +86,46 @@
       "automergeType": "pr",
       "platformAutomerge": false,
       "automergeSchedule": ["at any time"]
+    },
+    {
+      "description": "Staging paths get their own Renovate branch (renovate/staging-...) and a (staging) title suffix. These PRs open normally, so staging can be updated and checked first.",
+      "matchFileNames": [
+        "apps/vm-staging/**",
+        "clusters/vm-staging/**",
+        "infrastructure/controllers/vm-staging/**",
+        "monitoring/controllers/vm-staging/**",
+        "monitoring/configs/vm-staging/**"
+      ],
+      "additionalBranchPrefix": "staging-",
+      "commitMessageSuffix": " (staging)"
+    },
+    {
+      "description": "Production paths (shared bases, skynet overlays, and the top-level abs-reset.yaml pod) get their own Renovate branch (renovate/production-...) and a (production) title suffix. Production PRs are not opened until the matching checkbox is ticked on the Dependency Dashboard issue, after staging has passed.",
+      "matchFileNames": [
+        "apps/base/**",
+        "apps/skynet/**",
+        "clusters/skynet/**",
+        "infrastructure/controllers/base/**",
+        "infrastructure/controllers/skynet/**",
+        "monitoring/controllers/base/**",
+        "monitoring/controllers/skynet/**",
+        "monitoring/configs/skynet/**",
+        "abs-reset.yaml"
+      ],
+      "additionalBranchPrefix": "production-",
+      "commitMessageSuffix": " (production)",
+      "dependencyDashboardApproval": true
+    },
+    {
+      "description": "The renovate/renovate image lives only in infrastructure/controllers/base/renovate/cronjob.yaml (production runs Renovate; vm-staging does not). It has no staging counterpart, so it stays ungated and keeps its weekly automerge.",
+      "matchDatasources": ["docker"],
+      "matchPackageNames": [
+        "renovate/renovate",
+        "docker.io/renovate/renovate"
+      ],
+      "dependencyDashboardApproval": false
     }
-  ]
+  ],
+  "dependencyDashboard": true,
+  "dependencyDashboardTitle": "Dependency Dashboard"
 }
