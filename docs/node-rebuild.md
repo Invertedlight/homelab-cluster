@@ -1,6 +1,6 @@
 # Rebuild one skynet node
 
-Last updated: 2026-11-17
+Last updated: 2026-12-13
 
 Rebuild exactly one production node after Ubuntu Server 26.04 is installed by hand. The Ansible in this repo baselines that node, joins the existing k3s cluster, and reuses the unattended-upgrades and kubelet resolv playbooks. It does not build a new cluster and it never sets `cluster-init`.
 
@@ -22,7 +22,7 @@ These also stay manual:
 
 - The k3s token. Export `K3S_TOKEN` or write it to `~/.config/homelab/skynet-k3s-token` (mode `0600`). `K3S_TOKEN_FILE` overrides that path. Never commit the file and never put the token on the command line.
 - `~/.kube/config` on the mini. Its current context must be `https://192.168.68.40:6443`. The playbooks set `KUBECONFIG` to that path so a leftover `KUBECONFIG` cannot point kubectl at another cluster. They do not print the file.
-- `skynet-wrk-04` battery-plug script, systemd timer, and `/etc/battery-plug.env`. They are not in Git. Restore them from your own backup. Do not commit the env file.
+- `skynet-wrk-04` battery-plug script, systemd timer, and `/etc/battery-plug.env`. They are not in Git. Restore them from your own backup. Do not commit the env file. The auto-power-on unit `wrk04-autopoweron.service` is not part of that list: the baseline playbook installs it (see [What the baseline changes](#what-the-baseline-changes)).
 - `skynet-wrk-03` host software that is not in Git: Ubuntu Desktop, nginx, `php8.5-fpm`, mariadb, wezterm, and the NetworkManager profile for `enp3s0f0`.
 - Garage layout and CloudNativePG instance recreation after a wiped local-path disk. The operator rebuilds the Postgres replica. Do not delete Cluster `database/homelab-postgres`. Do not delete Garage PVCs from these playbooks.
 - kube-vip. Flux already applies `infrastructure/controllers/base/kube-vip/daemonset.yaml`. A new control plane picks it up when the node is Ready. The DaemonSet pins `eno1`.
@@ -35,7 +35,7 @@ These also stay manual:
 | `skynet-wrk-01` | Preferred first test. Longhorn only. |
 | `skynet-wrk-02` | Garage local-path replica. NIC `eno1` (hardware replaced 2026-10-04). |
 | `skynet-wrk-03` | Garage local-path replica. k3s must use `enp3s0f0` and `192.168.68.113`, not Wi-Fi. Restore the host software listed above by hand. |
-| `skynet-wrk-04` | Garage local-path replica. Laptop NIC was `enp2s0`; confirm with `ip -br link` after install and fix `ansible/inventory/host_vars/skynet-wrk-04.yaml` if the name changed. Restore the battery automation by hand. Do not add kernel packages or sysctl settings beyond the shared baseline. |
+| `skynet-wrk-04` | Garage local-path replica. Laptop NIC was `enp2s0`; confirm with `ip -br link` after install and fix `ansible/inventory/host_vars/skynet-wrk-04.yaml` if the name changed. Restore the battery automation by hand. The baseline restores `wrk04-autopoweron.service`. Do not add kernel packages or sysctl settings beyond the shared baseline. |
 
 Garage on `skynet-wrk-02`, `skynet-wrk-03`, and `skynet-wrk-04` will not move with a drain, and the data on that disk is destroyed. The other two Garage pods must be Ready. Drain often sits on that pod. Re-run prepare with `confirm_garage_pod_delete=delete-garage-pod` to delete the pod only. The PVCs are left in place.
 
@@ -190,6 +190,7 @@ On that one node:
 - Time zone `America/Chicago`.
 - containerd default AppArmor profile `/etc/apparmor.d/cri-containerd.apparmor.d`: the k3s containerd v2.3.2 template plus the two stacked-peer rules from containerd #14590 (`signal` and `ptrace` for `peer="cri-containerd.apparmor.d//&unconfined"`). It is validated with `apparmor_parser -Q -K` and loaded with `apparmor_parser -r -K`. `apparmor.service` loads it at boot before k3s, and containerd reuses the loaded profile. It fixes the SIGURG regression but does not stop a host AppArmor profile from attaching inside a container, so the sysctl below is also set.
 - AppArmor sysctl `/etc/sysctl.d/99-apparmor-unconfined-workaround.conf` (`kernel.apparmor_restrict_unprivileged_unconfined = 0`) on every production node, `skynet-wrk-04` included (`baseline_apparmor_unconfined_workaround: true` in `group_vars/skynet.yaml`; no `host_vars` file overrides it). Ubuntu's `/usr/lib/sysctl.d/10-apparmor.conf` sets 1, and with 1 the host profile `/etc/apparmor.d/mosquitto` attaches inside the mosquitto container and blocks its config file, which crash-looped production mosquitto after the 2026-12-13 kured reboots. A changed file runs the `Reload sysctl settings` handler (`sysctl --system`), a live value that differs from the file triggers a reload, and the apply fails if the live value is not 0 afterward. Until 2026-12-13 `skynet-wrk-04` was excluded (standing rule: no sysctl changes on wrk-04 during battery testing); battery testing is over and the rule was lifted, so `skynet-wrk-04` now gets the same file and live value 0 as the other nodes. The older `.conf.disabled` renames from 2026-12-07 are left in place and ignored by sysctl.
+- `skynet-wrk-04` only (`baseline_afterg3_autopoweron: true` in `host_vars/skynet-wrk-04.yaml`; role default `false`): `pciutils` (for `setpci`) and the auto-power-on unit `/etc/systemd/system/wrk04-autopoweron.service` (root:root, mode `0644`), copied byte for byte from `roles/baseline/files/wrk04-autopoweron.service`. A changed unit runs the `Reload systemd units` handler (`systemctl daemon-reload`), then the unit is enabled and started. It is a oneshot with `RemainAfterExit=yes` that clears the chipset AFTERG3_EN bit (PCI `00:1f.0` register `0xa4` bit 0) at every boot and logs the register before and after with the tag `wrk04-autopoweron`. `skynet-wrk-04` is a laptop node whose BIOS has no power-restore option, and the bit resets on every boot; on 2026-11-12 the node stayed off after its battery pack drained. The unit was made by hand on the node and was not in Git until 2026-12-13. Keep it enabled; never set AFTERG3_EN back.
 - Kernel `7.0.0-43-generic` at package version `7.0.0-43.43`, GRUB pinned to that advanced menu entry, and dpkg holds on the image, modules, headers, and the node's metapackage. `linux-image-7.0.0-42-generic` is refused. `linux-generic-hwe-24.04` is held when it is already installed and is not installed onto a fresh node. A fresh HWE node gets `linux-generic-hwe-26.04`. `skynet-cp-01` gets `linux-generic`.
 - `overlay` and `br_netfilter`, and `/etc/sysctl.d/90-k3s.conf` for bridge netfilter and `ip_forward`.
 - Swap off, and swap lines in `/etc/fstab` commented out.
@@ -208,7 +209,7 @@ Control planes also get `tls-san: [192.168.68.40]` and `write-kubeconfig-mode: "
 
 ## Verification
 
-`verify` checks the running kernel, the holds, `iscsid`, the resolv drop-in, unattended-upgrades with automatic reboot off, the sysctl files, live `ip_forward`, the containerd AppArmor profile and the AppArmor sysctl for that host, `overlay` and `br_netfilter`, k3s `v1.36.3+k3s1`, and a Ready uncordoned node with the Longhorn label and without `maintenance`.
+`verify` checks the running kernel, the holds, `iscsid`, the resolv drop-in, unattended-upgrades with automatic reboot off, the sysctl files, live `ip_forward`, the containerd AppArmor profile and the AppArmor sysctl for that host, that `wrk04-autopoweron.service` is enabled and active where `baseline_afterg3_autopoweron` is true (`skynet-wrk-04`), `overlay` and `br_netfilter`, k3s `v1.36.3+k3s1`, and a Ready uncordoned node with the Longhorn label and without `maintenance`.
 
 Also spot-check:
 

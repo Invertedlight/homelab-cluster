@@ -1,0 +1,11 @@
+[Unit]
+Description=Clear AFTERG3_EN (00:1f.0 reg 0xa4.w bit 0) so wrk-04 auto-powers on when AC returns
+After=multi-user.target
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/bin/sh -c 'b=$(/usr/bin/setpci -s 00:1f.0 0xa4.w); /usr/bin/setpci -s 00:1f.0 0xa4.w=0:1; a=$(/usr/bin/setpci -s 00:1f.0 0xa4.w); logger -t wrk04-autopoweron "GEN_PMCON_3 (00:1f.0 0xa4.w) before=$b after=$a (AFTERG3_EN cleared)"'
+
+[Install]
+WantedBy=multi-user.target

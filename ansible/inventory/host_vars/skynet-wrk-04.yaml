@@ -2,7 +2,13 @@
 # Former skynet-wrk-02 laptop (MAC C8:2A:14:02:91:23). The build manual
 # recorded its NIC as enp2s0. Confirm with `ip -br link` after a reinstall.
 # Battery-plug scripts, the systemd timer, and /etc/battery-plug.env are not
-# in Git and must be restored by hand. Do not add kernel packages or sysctl
-# settings beyond the shared baseline. Garage keeps a local-path replica here.
+# in Git and must be restored by hand. The auto-power-on unit
+# wrk04-autopoweron.service is managed by the baseline role (see below).
+# Do not add kernel packages or sysctl settings beyond the shared baseline.
+# Garage keeps a local-path replica here.
+#
+# Laptop node: clears the chipset AFTERG3_EN bit at every boot so the node
+# powers on by itself when AC returns. See roles/baseline/defaults/main.yaml.
+baseline_afterg3_autopoweron: true
 baseline_kernel_metapackage_family: hwe
 k3s_flannel_iface: enp2s0

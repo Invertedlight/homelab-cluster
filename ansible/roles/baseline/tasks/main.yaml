@@ -147,6 +147,55 @@
     - baseline_containerd_apparmor_profile | bool
     - baseline_apparmor_restrict_live.stdout | trim == '0'
 
+- name: Install pciutils for the wrk-04 auto-power-on unit
+  ansible.builtin.apt:
+    name: pciutils
+    state: present
+  when: baseline_afterg3_autopoweron | bool
+
+- name: Install the wrk-04 AFTERG3 auto-power-on unit
+  ansible.builtin.copy:
+    src: wrk04-autopoweron.service
+    dest: /etc/systemd/system/wrk04-autopoweron.service
+    owner: root
+    group: root
+    mode: "0644"
+  notify: Reload systemd units
+  when: baseline_afterg3_autopoweron | bool
+
+- name: Reload systemd units after a changed auto-power-on unit
+  ansible.builtin.meta: flush_handlers
+
+- name: Record whether the wrk-04 auto-power-on unit is installed in check mode
+  ansible.builtin.stat:
+    path: /etc/systemd/system/wrk04-autopoweron.service
+  register: baseline_afterg3_unit
+  when:
+    - ansible_check_mode
+    - baseline_afterg3_autopoweron | bool
+
+- name: Report that an apply would install and enable the wrk-04 auto-power-on unit
+  ansible.builtin.debug:
+    msg: >-
+      /etc/systemd/system/wrk04-autopoweron.service is not on this host yet.
+      An apply installs it, reloads systemd, then enables and starts the unit.
+      Check mode skips that enable because the copy was only simulated.
+  when:
+    - ansible_check_mode
+    - baseline_afterg3_autopoweron | bool
+    - not (baseline_afterg3_unit.stat.exists | default(false) | bool)
+
+- name: Enable and start the wrk-04 auto-power-on unit
+  ansible.builtin.systemd:
+    name: wrk04-autopoweron.service
+    enabled: true
+    state: started
+  when:
+    - baseline_afterg3_autopoweron | bool
+    - >-
+      not ansible_check_mode
+      or (baseline_afterg3_unit.stat.exists | default(false) | bool)
+
 - name: Pin the kernel
   ansible.builtin.include_tasks: kernel.yaml
 
@@ -268,6 +317,7 @@
     msg: >-
       skynet-wrk-04 battery-plug scripts, the systemd timer, and
       /etc/battery-plug.env are not in Git. Restore them from your own backup.
-      Do not commit that env file. Do not add kernel packages or sysctl
-      settings beyond this baseline.
+      Do not commit that env file. The auto-power-on unit
+      wrk04-autopoweron.service is managed by this baseline. Do not add
+      kernel packages or sysctl settings beyond this baseline.
   when: inventory_hostname == "skynet-wrk-04"

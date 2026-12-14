@@ -38,6 +38,18 @@ baseline_apparmor_unconfined_workaround: false
 # Drop this once the installed k3s bundles containerd 2.3.8 or later.
 baseline_containerd_apparmor_profile: true
 
+# wrk-04 AFTERG3 auto-power-on unit. The role default is off.
+# skynet-wrk-04 sets baseline_afterg3_autopoweron: true in its host_vars.
+#
+# Why it is on: skynet-wrk-04 is a laptop node. Its BIOS has no power-restore
+# option, and the chipset's AFTERG3_EN bit (PCI 00:1f.0 register 0xa4 bit 0;
+# set = stay off after a total power loss) resets on every boot. On 2026-11-12
+# the node stayed off after its battery pack drained. The unit
+# /etc/systemd/system/wrk04-autopoweron.service clears the bit at every boot
+# and logs the register before and after. It was made by hand on the node and
+# lived only there until 2026-12-13. Keep it enabled; never set AFTERG3_EN back.
+baseline_afterg3_autopoweron: false
+
 baseline_kernel_target: 7.0.0-43-generic
 baseline_kernel_package_version: 7.0.0-43.43
 
