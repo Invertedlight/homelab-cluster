@@ -7,6 +7,10 @@
 # Logical dumps go to a 5Gi local-path-workers claim, not NAS SMB.
 # n8n-credentials reuses the password already in
 # apps/vm-staging/database/homelab-postgres-n8n-james-secret.yaml.
+# Secret n8n-command-router-to-cursor-staging-routine-webhook (keys url,
+# token) is SOPS-encrypted to the vm-staging age recipient. A one-off Job
+# turns it into an n8n httpBearerAuth credential and sets the URL on the
+# Cursor webhook workflow. Nothing in this directory mounts it.
 # The Brave key is the production key, re-encrypted to the vm-staging age
 # recipient. N8N_ENCRYPTION_KEY is new, not copied from production.
 apiVersion: kustomize.config.k8s.io/v1beta1
@@ -24,6 +28,7 @@ resources:
   - n8n-backup-pvc.yaml
   - n8n-credentials-secret.yaml
   - brave-search-api-secret.yaml
+  - n8n-command-router-to-cursor-staging-routine-webhook-secret.yaml
   - import-workflows-job.yaml
 configMapGenerator:
   - name: n8n-workflows
