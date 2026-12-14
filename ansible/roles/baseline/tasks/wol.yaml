@@ -1,0 +1,126 @@
+---
+# Wake-on-LAN off on every node.
+#
+# How it is set on this fleet: netplan renders the Ethernet profile. With no
+# "wakeonlan" key (the default, false) netplan writes WakeOnLan=off into
+# /run/systemd/network/10-netplan-*.link and wake-on-lan=0 into the
+# NetworkManager profile. skynet-wrk-03 is the exception: its NetworkManager
+# profile /etc/netplan/90-NM-<uuid>.yaml for enp3s0f0 has "wakeonlan: true",
+# which renders WakeOnLan=magic and wake-on-lan=1, so the NIC runs with
+# "Wake-on: g". This file fixes the netplan source and the live NIC state.
+#
+# It does not run netplan generate or netplan apply. The corrected file is
+# rendered at the next boot, and the live state is set now with ethtool, so no
+# link flaps and the network is not restarted.
+#
+# skynet-wrk-04 power-on (AFTERG3_EN, wrk04-autopoweron.service) is a separate
+# chipset setting and is not touched here.
+
+- name: Find netplan files that turn Wake-on-LAN on
+  ansible.builtin.find:
+    paths: /etc/netplan
+    patterns: "*.yaml"
+    contains: '^\s*wakeonlan:\s*true\s*$'
+  register: baseline_wol_netplan
+
+- name: Turn Wake-on-LAN off in netplan
+  ansible.builtin.replace:
+    path: "{{ item.path }}"
+    regexp: '^(\s*)wakeonlan:\s*true\s*$'
+    replace: '\1wakeonlan: false'
+    backup: true
+  loop: "{{ baseline_wol_netplan.files }}"
+  loop_control:
+    label: "{{ item.path }}"
+
+# ethtool is in baseline_packages, so an apply has it by now. A check-mode run on
+# a node that does not have it yet cannot read the live state and skips it.
+- name: Look for ethtool
+  ansible.builtin.command:
+    argv:
+      - sh
+      - -c
+      - command -v ethtool
+  register: baseline_wol_ethtool
+  changed_when: false
+  failed_when: false
+  check_mode: false
+
+- name: Report that the live Wake-on-LAN state cannot be read yet
+  ansible.builtin.debug:
+    msg: >-
+      ethtool is not installed on {{ inventory_hostname }} yet, so the live
+      Wake-on-LAN state was not read. An apply installs ethtool and checks it.
+  when: baseline_wol_ethtool.rc != 0
+
+- name: Pick the physical Ethernet interfaces
+  ansible.builtin.set_fact:
+    baseline_wol_nics: >-
+      {{
+        (ansible_facts['interfaces'] | select('match', '^en[opsx]') | sort | list)
+        if baseline_wol_ethtool.rc == 0 else []
+      }}
+
+- name: Read the live Wake-on-LAN state
+  ansible.builtin.command:
+    argv:
+      - ethtool
+      - "{{ item }}"
+  register: baseline_wol_read
+  changed_when: false
+  failed_when: false
+  check_mode: false
+  loop: "{{ baseline_wol_nics }}"
+
+# The line "Supports Wake-on:" starts with "Supports", so the anchored pattern
+# below only matches the current setting ("Wake-on: g", "Wake-on: d").
+- name: Record the interfaces whose Wake-on-LAN is on
+  ansible.builtin.set_fact:
+    baseline_wol_on_nics: >-
+      {{
+        baseline_wol_read.results
+        | selectattr('rc', 'equalto', 0)
+        | selectattr('stdout', 'search', '(?m)^\s+Wake-on: [^d\s]')
+        | map(attribute='item')
+        | list
+      }}
+
+- name: Turn live Wake-on-LAN off
+  ansible.builtin.command:
+    argv:
+      - ethtool
+      - -s
+      - "{{ item }}"
+      - wol
+      - d
+  loop: "{{ baseline_wol_on_nics }}"
+  changed_when: true
+  when: not ansible_check_mode
+
+- name: Report the interfaces an apply would turn Wake-on-LAN off on
+  ansible.builtin.debug:
+    msg: "ethtool -s {{ item }} wol d (currently on)"
+  loop: "{{ baseline_wol_on_nics }}"
+  changed_when: true
+  when: ansible_check_mode
+
+- name: Read the live Wake-on-LAN state again
+  ansible.builtin.command:
+    argv:
+      - ethtool
+      - "{{ item }}"
+  register: baseline_wol_after
+  changed_when: false
+  loop: "{{ baseline_wol_nics }}"
+  when: not ansible_check_mode
+
+- name: Require Wake-on-LAN to be off
+  ansible.builtin.assert:
+    quiet: true
+    that:
+      - "item.stdout is not search('(?m)^\\s+Wake-on: [^d\\s]')"
+    fail_msg: "Wake-on-LAN is still on for {{ item.item }} on {{ inventory_hostname }}."
+  loop: "{{ baseline_wol_after.results }}"
+  loop_control:
+    label: "{{ item.item }}"
+  when: not ansible_check_mode

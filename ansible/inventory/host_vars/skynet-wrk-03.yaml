@@ -6,7 +6,6 @@
 # before joining. Garage keeps a local-path replica on this node.
 baseline_kernel_metapackage_family: hwe
 k3s_flannel_iface: enp3s0f0
-# skynet-wrk-03 is the only production node that runs systemd-timesyncd
-# instead of chrony (checked 2026-12-13). Keep timesyncd here so the baseline
-# does not swap its time service.
-baseline_time_service: timesyncd
+# Time service: chrony, the role default (same as every other node). This host
+# ran systemd-timesyncd until 2026-12-13 and had a baseline_time_service
+# override; it was removed so the baseline moves the node to chrony.

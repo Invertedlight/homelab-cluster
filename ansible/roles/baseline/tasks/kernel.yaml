@@ -81,27 +81,14 @@
     baseline_kernel_meta_holds: "{{ baseline_kernel_generic_holds }}"
   when: baseline_kernel_metapackage_family == "generic"
 
-- name: Select the 26.04 HWE metapackage for a new node
+# An HWE node always ends on the 26.04 HWE metapackages. A node that only has
+# linux-generic-hwe-24.04 (upgraded from 24.04) gets the 26.04 metas installed
+# here, and kernel_cleanup.yaml removes the 24.04 meta afterward.
+- name: Select the 26.04 HWE metapackages for an HWE node
   ansible.builtin.set_fact:
     baseline_kernel_meta_install: "{{ baseline_kernel_hwe_2604_packages }}"
     baseline_kernel_meta_holds: "{{ baseline_kernel_hwe_2604_holds }}"
-  when:
-    - baseline_kernel_metapackage_family == "hwe"
-    - not (baseline_hwe_2604_installed | bool)
-    - not (baseline_hwe_2404_installed | bool)
-
-- name: Hold HWE metapackages that are already installed
-  ansible.builtin.set_fact:
-    baseline_kernel_meta_install: "{{ baseline_kernel_hwe_2604_packages if (baseline_hwe_2604_installed | bool) else [] }}"
-    baseline_kernel_meta_holds: >-
-      {{
-        (baseline_kernel_hwe_2604_holds if (baseline_hwe_2604_installed | bool) else [])
-        + (baseline_kernel_hwe_2404_holds | select('in', ansible_facts['packages']) | list)
-        + (baseline_kernel_generic_holds | select('in', ansible_facts['packages']) | list)
-      }}
-  when:
-    - baseline_kernel_metapackage_family == "hwe"
-    - (baseline_hwe_2604_installed | bool) or (baseline_hwe_2404_installed | bool)
+  when: baseline_kernel_metapackage_family == "hwe"
 
 - name: Report the running kernel and the target
   ansible.builtin.debug:
@@ -232,3 +219,6 @@
 - name: Require the running kernel
   ansible.builtin.include_tasks: assert_running_kernel.yaml
   when: not ansible_check_mode
+
+- name: Remove obsolete kernel metapackages and old kernels, keep one fallback
+  ansible.builtin.include_tasks: kernel_cleanup.yaml
