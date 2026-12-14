@@ -19,9 +19,8 @@ baseline_kernel_reboot: false
 baseline_kernel_reboot_force: false
 
 # AppArmor unconfined-restriction workaround. The role default is off.
-# kernel.apparmor_restrict_unprivileged_unconfined = 0 is set for production
-# through group_vars/skynet.yaml and is turned off again for skynet-wrk-04 in
-# host_vars/skynet-wrk-04.yaml (standing rule: no sysctl changes on wrk-04).
+# kernel.apparmor_restrict_unprivileged_unconfined = 0 is set for every
+# production node, skynet-wrk-04 included, through group_vars/skynet.yaml.
 #
 # Why it is on: the patched containerd profile in files/cri-containerd.apparmor.d
 # fixes the SIGURG regression (kernel 7.0.0-42+, LP #2172640), but it does not

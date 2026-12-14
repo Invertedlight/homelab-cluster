@@ -8,8 +8,9 @@ baseline_kernel_metapackage_family: hwe
 # on eno1. Workers override this when the NIC name differs.
 k3s_flannel_iface: eno1
 
-# Restores kernel.apparmor_restrict_unprivileged_unconfined = 0 on every node
-# so production mosquitto stops crash-looping (host AppArmor profile). Reason
-# and details are in roles/baseline/defaults/main.yaml. skynet-wrk-04 sets
-# this back to false in host_vars.
+# Restores kernel.apparmor_restrict_unprivileged_unconfined = 0 on every
+# production node, skynet-wrk-04 included, so production mosquitto stops
+# crash-looping (host AppArmor profile). Reason and details are in
+# roles/baseline/defaults/main.yaml. Since 2026-12-13 (battery testing on
+# skynet-wrk-04 over) no host_vars file overrides this.
 baseline_apparmor_unconfined_workaround: true
