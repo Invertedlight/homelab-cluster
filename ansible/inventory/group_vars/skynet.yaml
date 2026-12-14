@@ -7,3 +7,9 @@ baseline_kernel_metapackage_family: hwe
 # kube-vip's DaemonSet pins vip_interface to eno1. Control planes must stay
 # on eno1. Workers override this when the NIC name differs.
 k3s_flannel_iface: eno1
+
+# Restores kernel.apparmor_restrict_unprivileged_unconfined = 0 on every node
+# so production mosquitto stops crash-looping (host AppArmor profile). Reason
+# and details are in roles/baseline/defaults/main.yaml. skynet-wrk-04 sets
+# this back to false in host_vars.
+baseline_apparmor_unconfined_workaround: true
