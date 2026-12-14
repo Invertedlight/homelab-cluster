@@ -59,8 +59,9 @@
           skynet-wrk-04 battery-plug scripts, the systemd timer, and
           /etc/battery-plug.env are not in Git. Copy them off the machine
           before the wipe and restore them by hand. Do not commit the env
-          file. Do not add kernel packages or sysctl settings beyond the
-          shared baseline.
+          file. The auto-power-on unit wrk04-autopoweron.service is in Git
+          and the baseline playbook restores it. Do not add kernel packages
+          or sysctl settings beyond the shared baseline.
       when: target_host == "skynet-wrk-04"
 
     - name: Require the rebuild confirmation

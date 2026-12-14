@@ -146,3 +146,35 @@
         fail_msg: >-
           {{ inventory_hostname }} must be Ready, uncordoned, labeled
           node.longhorn.io/create-default-disk=true, and not labeled maintenance.
+
+    - name: Read whether the wrk-04 auto-power-on unit is enabled
+      ansible.builtin.command:
+        argv:
+          - systemctl
+          - is-enabled
+          - wrk04-autopoweron.service
+      register: verify_autopoweron_enabled
+      changed_when: false
+      failed_when: false
+      when: baseline_afterg3_autopoweron | default(false) | bool
+
+    - name: Read whether the wrk-04 auto-power-on unit is active
+      ansible.builtin.command:
+        argv:
+          - systemctl
+          - is-active
+          - wrk04-autopoweron.service
+      register: verify_autopoweron_active
+      changed_when: false
+      failed_when: false
+      when: baseline_afterg3_autopoweron | default(false) | bool
+
+    - name: Require the wrk-04 auto-power-on unit to be enabled and active
+      ansible.builtin.assert:
+        that:
+          - verify_autopoweron_enabled.stdout | trim == 'enabled'
+          - verify_autopoweron_active.stdout | trim == 'active'
+        fail_msg: >-
+          wrk04-autopoweron.service must be enabled and active on
+          {{ inventory_hostname }} so it clears AFTERG3_EN at every boot.
+      when: baseline_afterg3_autopoweron | default(false) | bool
