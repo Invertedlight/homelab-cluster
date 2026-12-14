@@ -18,9 +18,9 @@
 #   WaitForFirstConsumer and allowedTopologies limit new volumes to
 #   staging-wrk-01..03. The provisioner ConfigMap stays unmanaged.
 # - kjobs: morning and evening email triage. Posts to Secret
-#   kjobs-to-cursor-staging-triage-routine-webhook. That Secret is not
-#   in git until it is encrypted to the vm-staging age recipient. This
-#   directory does not include the production triage secret.
+#   kjobs-to-cursor-staging-triage-routine-webhook, SOPS-encrypted to the
+#   vm-staging age recipient in kjobs/. This directory does not include
+#   the production triage secret.
 #
 # Left out:
 # - kube-vip: base address is 192.168.68.40 on eno1. Staging VIP is
