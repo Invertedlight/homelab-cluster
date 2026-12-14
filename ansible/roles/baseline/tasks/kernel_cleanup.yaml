@@ -1,0 +1,241 @@
+---
+# Kernel cleanup. Included at the end of kernel.yaml, after the pin, the
+# reboot and the running-kernel assertion.
+#
+# What it does, in this order:
+#   1. Marks the target, fallback and metapackages manually installed, so apt
+#      autoremove and unattended-upgrades never treat them as unused.
+#   2. Holds the fallback kernel (baseline_kernel_fallback_target) when present.
+#   3. Unholds, then purges, the obsolete metapackages
+#      (baseline_kernel_hwe_obsolete_metas, HWE nodes only) and every package of
+#      the obsolete kernel versions (baseline_kernel_obsolete_versions).
+#   4. Purges dpkg "rc" entries (removed packages with config files left) for
+#      versioned kernel packages.
+#
+# It never removes the running kernel, the target or the fallback, and it
+# refuses to remove anything unless the node runs the target kernel.
+
+- name: Read the running kernel for the cleanup
+  ansible.builtin.command:
+    argv:
+      - uname
+      - -r
+  register: baseline_cleanup_uname
+  changed_when: false
+  check_mode: false
+
+- name: Record the kernel versions that must never be removed
+  ansible.builtin.set_fact:
+    baseline_kernel_target_version: "{{ baseline_kernel_target | regex_replace('-generic$', '') }}"
+    baseline_kernel_fallback_version: "{{ baseline_kernel_fallback_target | regex_replace('-generic$', '') }}"
+    baseline_kernel_running_version: "{{ baseline_cleanup_uname.stdout | trim | regex_replace('-generic$', '') }}"
+
+- name: Refuse an obsolete version that is the target, the fallback or the running kernel
+  ansible.builtin.assert:
+    that:
+      - item != baseline_kernel_target_version
+      - item != baseline_kernel_fallback_version
+      - item != baseline_kernel_running_version
+    fail_msg: >-
+      baseline_kernel_obsolete_versions lists {{ item }} on {{ inventory_hostname }},
+      but that is the target ({{ baseline_kernel_target }}), the fallback
+      ({{ baseline_kernel_fallback_target }}) or the running kernel
+      ({{ baseline_cleanup_uname.stdout | trim }}). Nothing was removed.
+  loop: "{{ baseline_kernel_obsolete_versions }}"
+
+- name: Record whether the node runs the target kernel
+  ansible.builtin.set_fact:
+    baseline_cleanup_ready: "{{ (baseline_cleanup_uname.stdout | trim) == baseline_kernel_target }}"
+
+- name: Refuse the kernel cleanup unless the node runs the target kernel
+  ansible.builtin.fail:
+    msg: >-
+      {{ inventory_hostname }} runs {{ baseline_cleanup_uname.stdout | trim }}, not
+      {{ baseline_kernel_target }}. Nothing was removed. Reboot into the target
+      first (-e baseline_kernel_reboot=true on a node without k3s, or drain it
+      and reboot it by hand), then run the baseline again.
+  when:
+    - not (baseline_cleanup_ready | bool)
+    - not ansible_check_mode
+
+- name: Report that the kernel cleanup waits for the target kernel
+  ansible.builtin.debug:
+    msg: >-
+      {{ inventory_hostname }} runs {{ baseline_cleanup_uname.stdout | trim }}, not
+      {{ baseline_kernel_target }}. Check mode skips the kernel cleanup. An apply
+      refuses it until the node runs the target.
+  when:
+    - not (baseline_cleanup_ready | bool)
+    - ansible_check_mode
+
+- name: Clean up kernels and kernel metapackages on a node that runs the target
+  when: baseline_cleanup_ready | bool
+  block:
+    - name: Read installed packages for the kernel cleanup
+      ansible.builtin.package_facts:
+        manager: apt
+
+    - name: Read the held packages
+      ansible.builtin.command:
+        argv:
+          - apt-mark
+          - showhold
+      register: baseline_cleanup_holds
+      changed_when: false
+      check_mode: false
+
+    - name: Read the manually installed packages
+      ansible.builtin.command:
+        argv:
+          - apt-mark
+          - showmanual
+      register: baseline_cleanup_manual
+      changed_when: false
+      check_mode: false
+
+    - name: Read the dpkg status of kernel packages
+      ansible.builtin.command:
+        argv:
+          - dpkg-query
+          - -W
+          - -f
+          - "${Package} ${db:Status-Status}\n"
+          - "linux-*"
+      register: baseline_cleanup_dpkg
+      changed_when: false
+      failed_when: false
+      check_mode: false
+
+    - name: Work out what to keep, hold, remove and purge
+      ansible.builtin.set_fact:
+        baseline_cleanup_obsolete_pattern: >-
+          {{
+            '^linux-(image|image-unsigned|modules|modules-extra|headers|tools|buildinfo|cloud-tools|main-modules-[a-z0-9]+)-('
+            ~ (baseline_kernel_obsolete_versions | map('regex_escape') | join('|'))
+            ~ ')(-generic)?$'
+          }}
+        baseline_cleanup_rc_pattern: >-
+          ^linux-(image|image-unsigned|modules|modules-extra|headers|tools|buildinfo|cloud-tools|main-modules-[a-z0-9]+)-[0-9]+\.[0-9]+\.[0-9]+-[0-9]+(-[a-z0-9]+)?$
+        baseline_cleanup_held: "{{ baseline_cleanup_holds.stdout_lines }}"
+        baseline_cleanup_manual_names: "{{ baseline_cleanup_manual.stdout_lines }}"
+        baseline_cleanup_config_files: >-
+          {{
+            baseline_cleanup_dpkg.stdout_lines
+            | select('search', ' config-files$')
+            | map('regex_replace', ' config-files$', '')
+            | list
+          }}
+
+    - name: Record the packages to keep and the packages to remove
+      ansible.builtin.set_fact:
+        baseline_cleanup_keep: >-
+          {{
+            (baseline_kernel_abi_holds + baseline_kernel_meta_holds + baseline_kernel_fallback_holds)
+            | unique
+            | select('in', ansible_facts['packages'])
+            | list
+          }}
+        baseline_cleanup_fallback_present: >-
+          {{
+            baseline_kernel_fallback_holds
+            | select('in', ansible_facts['packages'])
+            | list
+          }}
+        baseline_cleanup_remove_versioned: >-
+          {{
+            (ansible_facts['packages'].keys()
+              | select('match', baseline_cleanup_obsolete_pattern)
+              | list | sort)
+            if (baseline_kernel_obsolete_versions | length) > 0 else []
+          }}
+        baseline_cleanup_remove_metas: >-
+          {{
+            (baseline_kernel_hwe_obsolete_metas
+              | select('in', ansible_facts['packages'])
+              | list)
+            if baseline_kernel_metapackage_family == 'hwe' else []
+          }}
+        baseline_cleanup_rc: >-
+          {{
+            (baseline_cleanup_config_files
+              | select('match', baseline_cleanup_rc_pattern)
+              | list | sort)
+            if (baseline_kernel_purge_rc | bool) else []
+          }}
+
+    - name: Record the derived cleanup lists
+      ansible.builtin.set_fact:
+        baseline_cleanup_remove: "{{ baseline_cleanup_remove_metas + baseline_cleanup_remove_versioned }}"
+        baseline_cleanup_mark_manual: >-
+          {{ baseline_cleanup_keep | reject('in', baseline_cleanup_manual_names) | list }}
+
+    - name: Record the packages to unhold
+      ansible.builtin.set_fact:
+        baseline_cleanup_unhold: >-
+          {{ baseline_cleanup_remove | select('in', baseline_cleanup_held) | list }}
+
+    - name: Never remove a package the kernel policy keeps
+      ansible.builtin.assert:
+        that:
+          - baseline_cleanup_remove | intersect(baseline_cleanup_keep) | length == 0
+          - baseline_cleanup_remove | select('search', baseline_kernel_target_version) | list | length == 0
+          - baseline_cleanup_remove | select('search', baseline_kernel_fallback_version) | list | length == 0
+          - baseline_cleanup_remove | select('search', baseline_kernel_running_version) | list | length == 0
+          - baseline_cleanup_rc | select('search', baseline_kernel_running_version) | list | length == 0
+        fail_msg: >-
+          The kernel cleanup list on {{ inventory_hostname }} includes a package of
+          the target, the fallback or the running kernel. Nothing was removed.
+          Remove: {{ baseline_cleanup_remove | join(', ') }}
+
+    - name: Report that the fallback kernel is not installed
+      ansible.builtin.debug:
+        msg: >-
+          {{ inventory_hostname }} has no installed fallback kernel
+          {{ baseline_kernel_fallback_target }}. The role does not install it.
+          The target is the only kernel on this node.
+      when: baseline_cleanup_fallback_present | length == 0
+
+    - name: Mark the target, fallback and metapackages as manually installed
+      ansible.builtin.command:
+        argv: "{{ ['apt-mark', 'manual'] + baseline_cleanup_mark_manual }}"
+      changed_when: true
+      when:
+        - baseline_cleanup_mark_manual | length > 0
+        - not ansible_check_mode
+
+    - name: Report the packages an apply would mark as manually installed
+      ansible.builtin.debug:
+        msg: "apt-mark manual {{ baseline_cleanup_mark_manual | join(' ') }}"
+      changed_when: true
+      when:
+        - baseline_cleanup_mark_manual | length > 0
+        - ansible_check_mode
+
+    - name: Hold the fallback kernel packages that are installed
+      ansible.builtin.dpkg_selections:
+        name: "{{ item }}"
+        selection: hold
+      loop: "{{ baseline_cleanup_fallback_present }}"
+
+    - name: Unhold the packages that are about to be removed
+      ansible.builtin.dpkg_selections:
+        name: "{{ item }}"
+        selection: install
+      loop: "{{ baseline_cleanup_unhold }}"
+
+    - name: Remove obsolete kernel metapackages and old kernels
+      ansible.builtin.apt:
+        name: "{{ baseline_cleanup_remove }}"
+        state: absent
+        purge: true
+        autoremove: false
+        allow_change_held_packages: true
+      when: baseline_cleanup_remove | length > 0
+
+    - name: Purge leftover dpkg rc entries for kernel packages
+      ansible.builtin.apt:
+        name: "{{ baseline_cleanup_rc }}"
+        state: absent
+        purge: true
+        autoremove: false
+      when: baseline_cleanup_rc | length > 0

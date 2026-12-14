@@ -300,6 +300,10 @@
     regexp: '^([^#].*\sswap\s+.*)$'
     replace: '# \1'
 
+- name: Remove the unused swap files
+  ansible.builtin.include_tasks: swap_files.yaml
+  when: baseline_swap_file_remove | bool
+
 - name: Enable iscsid
   ansible.builtin.systemd:
     name: iscsid.service
@@ -315,6 +319,10 @@
     enabled: false
     state: stopped
   when: "'ufw.service' in ansible_facts['services']"
+
+- name: Keep Wake-on-LAN off
+  ansible.builtin.include_tasks: wol.yaml
+  when: baseline_wol_off | bool
 
 - name: Warn that skynet-wrk-03 host software is not in Git
   ansible.builtin.debug:

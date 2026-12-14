@@ -1,0 +1,61 @@
+---
+# Delete unused swap files. Swap is already off and commented out of fstab by
+# main.yaml before this file runs. A file is removed only when all of these hold:
+#   - it is a regular file
+#   - it is not an active swap device
+#   - no uncommented swap line is left in /etc/fstab
+
+- name: Read the active swap devices
+  ansible.builtin.command:
+    argv:
+      - swapon
+      - --noheadings
+      - --show=NAME
+  register: baseline_swap_active
+  changed_when: false
+  check_mode: false
+
+- name: Read fstab
+  ansible.builtin.slurp:
+    src: /etc/fstab
+  register: baseline_swap_fstab
+
+- name: Record whether fstab still has an active swap line
+  ansible.builtin.set_fact:
+    baseline_swap_fstab_active: >-
+      {{ (baseline_swap_fstab.content | b64decode) is search('(?m)^[^#\n]*\sswap\s') }}
+
+- name: Check the swap files
+  ansible.builtin.stat:
+    path: "{{ item }}"
+  register: baseline_swap_stat
+  loop: "{{ baseline_swap_files }}"
+
+- name: Report swap files that are kept
+  ansible.builtin.debug:
+    msg: >-
+      {{ item.item }} on {{ inventory_hostname }} is kept:
+      active swap {{ item.item in (baseline_swap_active.stdout_lines | map('trim') | list) }},
+      active fstab line {{ baseline_swap_fstab_active }}.
+  loop: "{{ baseline_swap_stat.results }}"
+  loop_control:
+    label: "{{ item.item }}"
+  when:
+    - item.stat.exists
+    - item.stat.isreg | default(false)
+    - >-
+      (item.item in (baseline_swap_active.stdout_lines | map('trim') | list))
+      or (baseline_swap_fstab_active | bool)
+
+- name: Remove the unused swap files
+  ansible.builtin.file:
+    path: "{{ item.item }}"
+    state: absent
+  loop: "{{ baseline_swap_stat.results }}"
+  loop_control:
+    label: "{{ item.item }}"
+  when:
+    - item.stat.exists
+    - item.stat.isreg | default(false)
+    - item.item not in (baseline_swap_active.stdout_lines | map('trim') | list)
+    - not (baseline_swap_fstab_active | bool)

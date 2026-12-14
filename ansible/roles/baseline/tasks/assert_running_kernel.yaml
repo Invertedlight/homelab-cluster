@@ -29,7 +29,6 @@
         | list
       }}
     baseline_hwe_2604_installed: "{{ 'linux-generic-hwe-26.04' in ansible_facts['packages'] }}"
-    baseline_hwe_2404_installed: "{{ 'linux-generic-hwe-24.04' in ansible_facts['packages'] }}"
     baseline_generic_installed: "{{ 'linux-generic' in ansible_facts['packages'] }}"
 
 - name: Select the metapackage holds this node must have
@@ -37,24 +36,9 @@
     baseline_kernel_meta_holds: "{{ baseline_kernel_generic_holds }}"
   when: baseline_kernel_metapackage_family == "generic"
 
-- name: Select HWE holds from the metapackages that are installed
+- name: Select the HWE holds this node must have
   ansible.builtin.set_fact:
-    baseline_kernel_meta_holds: >-
-      {{
-        (baseline_kernel_hwe_2604_holds if (baseline_hwe_2604_installed | bool) else [])
-        + (baseline_kernel_hwe_2404_holds | select('in', ansible_facts['packages']) | list)
-        + (
-            baseline_kernel_generic_holds
-            if (
-              (baseline_generic_installed | bool)
-              and (
-                (baseline_hwe_2604_installed | bool)
-                or (baseline_hwe_2404_installed | bool)
-              )
-            )
-            else []
-          )
-      }}
+    baseline_kernel_meta_holds: "{{ baseline_kernel_hwe_2604_holds }}"
   when: baseline_kernel_metapackage_family == "hwe"
 
 - name: Require the selected metapackage to be installed
@@ -64,7 +48,7 @@
         (baseline_kernel_metapackage_family == 'generic' and (baseline_generic_installed | bool))
         or (
           baseline_kernel_metapackage_family == 'hwe'
-          and ((baseline_hwe_2604_installed | bool) or (baseline_hwe_2404_installed | bool))
+          and (baseline_hwe_2604_installed | bool)
         )
     fail_msg: >-
       {{ inventory_hostname }} family {{ baseline_kernel_metapackage_family }}
