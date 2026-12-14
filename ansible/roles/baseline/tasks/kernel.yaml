@@ -16,13 +16,16 @@
   ansible.builtin.package_facts:
     manager: apt
 
-- name: Look for kernel 7.0.0-42
+# dpkg-query -W exits 0 for any package dpkg knows, including rc
+# (removed, config files remain). Read the status instead and refuse only
+# when the package is present on the node. rc and not-installed are fine.
+- name: Read the dpkg status of kernel 7.0.0-42
   ansible.builtin.command:
     argv:
       - dpkg-query
       - -W
       - -f
-      - "${Package}\\n"
+      - "${db:Status-Status}"
       - linux-image-7.0.0-42-generic
   register: baseline_kernel_42
   changed_when: false
@@ -33,8 +36,15 @@
   ansible.builtin.fail:
     msg: >-
       Refusing to leave linux-image-7.0.0-42-generic installed on
-      {{ inventory_hostname }}. Remove it by hand before pinning 7.0.0-43.
-  when: baseline_kernel_42.rc == 0
+      {{ inventory_hostname }} (dpkg status
+      {{ baseline_kernel_42.stdout | trim }}). Remove it by hand before
+      pinning 7.0.0-43.
+  when:
+    - baseline_kernel_42.rc == 0
+    - >-
+      (baseline_kernel_42.stdout | trim) in
+      ['installed', 'triggers-awaited', 'triggers-pending',
+       'half-configured', 'half-installed', 'unpacked']
 
 - name: Record which kernel metapackages are installed
   ansible.builtin.set_fact:
