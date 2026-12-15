@@ -1,0 +1,9 @@
+{
+  "private": true,
+  "description": "Palette packages Git keeps on the Node-RED Longhorn volume. On pod start each listed range is written into /data/package.json, and npm install runs when that package is missing or outside the range. Packages that are only on the volume are left alone.",
+  "dependencies": {
+    "@digitaloak/node-red-contrib-digitaloak-postgresql": "~0.3.2",
+    "node-red-contrib-ui-led": "~0.4.11",
+    "node-red-dashboard": "~3.6.0"
+  }
+}

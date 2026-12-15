@@ -96,3 +96,9 @@ patches:
       - op: replace
         path: /spec/storageClassName
         value: local-path-workers
+# Staging version pin. It matches the base today. It exists so Renovate can
+# open a staging- PR that updates staging first. The production follow-up
+# bumps the base and removes this pin once the two match.
+images:
+  - name: alpine/curl
+    newTag: "8.23.0@sha256:423fe846edd6e4d3181e3092f2c322c85861871d0dc1e774346e1d02684e5e4c"

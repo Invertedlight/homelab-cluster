@@ -1,0 +1,5 @@
+# Image transformer field spec: CNPG Cluster spec.imageName.
+images:
+  - path: spec/imageName
+    group: postgresql.cnpg.io
+    kind: Cluster
