@@ -1,8 +1,7 @@
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 # Shared per-customer n8n base. A running overlay sets the namespace
-# (n8n-<customer>), hostname, database, and SOPS secret. The skynet Gloria
-# overlay keeps the namespace and PVCs and deletes the workload.
+# (n8n-<customer>), hostname, database, and SOPS secret.
 resources:
   - namespace.yaml
   - n8n-data-longhorn.yaml

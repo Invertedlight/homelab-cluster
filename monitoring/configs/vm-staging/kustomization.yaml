@@ -1,6 +1,6 @@
 # Staging Alertmanager SMS webhook and PrometheusRules that apply on
 # vm-staging. Production-only rules (Garage, Longhorn, Barman, CSI-SMB,
-# Audiobookshelf backup, Gloria n8n) stay in monitoring/configs/skynet.
+# Audiobookshelf backup, n8n) stay in monitoring/configs/skynet.
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 resources:
