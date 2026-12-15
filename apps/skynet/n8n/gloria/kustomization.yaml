@@ -1,3 +1,9 @@
+# Gloria's n8n process is removed. The namespace, both PVCs, and Secret
+# n8n-credentials stay so Flux prune does not delete her data volume, the
+# SMB dumps, or the encryption key. Database n8n_gloria, its role, and
+# Secret homelab-postgres-n8n-gloria stay under apps/skynet/database.
+# The shared base resources are not edited. vm-staging still builds that
+# base and still drops managed role index 4 in apps/base/database.
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 namespace: n8n-gloria
@@ -8,25 +14,52 @@ labels:
 resources:
   - ../../../base/n8n/
   - n8n-credentials-secret.yaml
-  - ingress.yaml
 patches:
-  - target:
+  - patch: |-
+      $patch: delete
+      apiVersion: apps/v1
       kind: Deployment
-      name: n8n
-    patch: |-
-      - op: replace
-        path: /spec/template/spec/containers/0/env/0/value
-        value: gloria-n8n.jameshomelab.org
-      - op: replace
-        path: /spec/template/spec/containers/0/env/1/value
-        value: https://gloria-n8n.jameshomelab.org/
-      - op: replace
-        path: /spec/template/spec/containers/0/env/2/value
-        value: n8n_gloria
-  - target:
+      metadata:
+        name: n8n
+  - patch: |-
+      $patch: delete
+      apiVersion: v1
+      kind: Service
+      metadata:
+        name: n8n
+  - patch: |-
+      $patch: delete
+      apiVersion: batch/v1
       kind: CronJob
-      name: n8n-db-backup
-    patch: |-
-      - op: replace
-        path: /spec/jobTemplate/spec/template/spec/containers/0/env/3/value
-        value: n8n_gloria
+      metadata:
+        name: n8n-db-backup
+  - patch: |-
+      $patch: delete
+      apiVersion: networking.k8s.io/v1
+      kind: NetworkPolicy
+      metadata:
+        name: default-deny
+  - patch: |-
+      $patch: delete
+      apiVersion: networking.k8s.io/v1
+      kind: NetworkPolicy
+      metadata:
+        name: allow-dns
+  - patch: |-
+      $patch: delete
+      apiVersion: networking.k8s.io/v1
+      kind: NetworkPolicy
+      metadata:
+        name: allow-postgres
+  - patch: |-
+      $patch: delete
+      apiVersion: networking.k8s.io/v1
+      kind: NetworkPolicy
+      metadata:
+        name: n8n-ingress
+  - patch: |-
+      $patch: delete
+      apiVersion: networking.k8s.io/v1
+      kind: NetworkPolicy
+      metadata:
+        name: n8n-egress-internet

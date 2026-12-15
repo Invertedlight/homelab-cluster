@@ -160,7 +160,7 @@ Decided. The staging master list matches `apps/skynet/kustomization.yaml`.
 | netwatch | In. Local log. Monthly report posts to the staging Cursor report routine with a `[Staging]` subject. |
 | n8n-sandbox | In. Staging n8n only. |
 | devpod | In. `local-path` homes and a 10Gi `local-path` scratch per replica. No external SSH. |
-| n8n Gloria | Out. No overlay, no role, no secret, no host. Her instance stays on skynet. |
+| n8n Gloria | Out. No overlay, no role, no secret, no host on vm-staging. Skynet keeps her database. The production Deployment is removed. |
 
 ## 3. Order and Flux dependsOn
 
@@ -313,7 +313,7 @@ Proposed hosts are single-level. Production short names (`lds`, `abs`, `home`, `
 
 ### Gloria's n8n
 
-Out. `apps/vm-staging/n8n/kustomization.yaml` does not list `gloria`. There is no namespace `n8n-gloria`, no database `n8n_gloria`, no `homelab-postgres-n8n-gloria` secret, and no host `gloria-n8n.jameshomelab.org` or `gloria-n8n-staging.jameshomelab.org` on this cluster. Her production instance is unchanged.
+Out. `apps/vm-staging/n8n/kustomization.yaml` does not list `gloria`. There is no namespace `n8n-gloria`, no database `n8n_gloria`, no `homelab-postgres-n8n-gloria` secret, and no host `gloria-n8n.jameshomelab.org` or `gloria-n8n-staging.jameshomelab.org` on this cluster. On skynet the Deployment, Service, Ingress, NetworkPolicies, and CronJob `n8n-db-backup` are removed. Database `n8n_gloria`, role `n8n_gloria`, Secrets `homelab-postgres-n8n-gloria` and `n8n-gloria/n8n-credentials`, namespace `n8n-gloria`, and PVCs `n8n-data-longhorn` and `n8n-backup-smb` stay.
 
 ## 5. Rollout, verification, rollback
 
@@ -355,7 +355,7 @@ Per wave, after Ready:
 - DevPod: both pods Running. Each has a 20Gi home and a 10Gi scratch, both Bound on `local-path`. No `smb-uid1000` claim, no NodePort, no devpod hostname on either tunnel. `kubectl` inside the pod lists vm-staging nodes only.
 - HTTP: `curl -sI https://<app>-staging.jameshomelab.org` shows Cloudflare Access, then the empty staging app after login.
 - Linkding and Mealie: a write on staging does not appear at `lds.jameshomelab.org` or `mealie.jameshomelab.org`.
-- n8n: settings show the staging webhook URL. Namespace `n8n-james` has the two inactive command-router workflows from the import Job. Gloria's host is unchanged. `curl -sI https://n8n-staging.jameshomelab.org/webhook/` and `curl -sI https://n8n-staging.jameshomelab.org/webhook-test/` are not sent to the Access login. `curl -sI https://n8n-staging.jameshomelab.org/` is.
+- n8n: settings show the staging webhook URL. Namespace `n8n-james` has the two inactive command-router workflows from the import Job. This staging check left Gloria's production host alone. That Deployment was removed later; her database remains on skynet. `curl -sI https://n8n-staging.jameshomelab.org/webhook/` and `curl -sI https://n8n-staging.jameshomelab.org/webhook-test/` are not sent to the Access login. `curl -sI https://n8n-staging.jameshomelab.org/` is.
 - Mosquitto: no Service of type LoadBalancer in `mosquitto`.
 
 Disk check while the later waves land. The claims are a fraction of 64G and 128G. DevPod (40Gi of homes plus 20Gi of scratch) and the sandbox (20Gi) are the ones to watch:
