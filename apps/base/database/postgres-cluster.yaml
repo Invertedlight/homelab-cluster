@@ -54,19 +54,6 @@ spec:
         createrole: false
         passwordSecret:
           name: homelab-postgres-n8n-james
-      # Index 4 stays n8n_gloria so vm-staging can remove this index and
-      # keep backup at index 5. apps/skynet/database removes this same index.
-      # Deleting this entry from the base would make staging drop backup.
-      # The rendered skynet Cluster does not declare the role. CNPG leaves a
-      # role that disappears from this list in PostgreSQL.
-      - name: n8n_gloria
-        ensure: present
-        login: true
-        superuser: false
-        createdb: false
-        createrole: false
-        passwordSecret:
-          name: homelab-postgres-n8n-gloria
       # Read-only role for the nightly logical backup CronJob.
       - name: backup
         ensure: present

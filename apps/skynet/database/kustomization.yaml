@@ -23,14 +23,3 @@ patches:
       version: v1
       kind: Cluster
       name: homelab-postgres
-  # Index 4 in apps/base/database/postgres-cluster.yaml is n8n_gloria.
-  # vm-staging removes that same index and keeps backup at index 5.
-  # This patch is skynet-only. Do not delete the base entry.
-  - target:
-      group: postgresql.cnpg.io
-      version: v1
-      kind: Cluster
-      name: homelab-postgres
-    patch: |-
-      - op: remove
-        path: /spec/managed/roles/4

@@ -4,7 +4,7 @@ Plan for installing the homelab apps on the vm-staging k3s cluster with Flux, fo
 
 Contact: james.richardson@invertedlight.com
 
-James decided the app list on 2026-11-11. vm-staging runs every name in `apps/skynet/kustomization.yaml` except Gloria's n8n. DevPod, netwatch, n8n-sandbox, and audiobookshelf are in. Nothing in this plan is applied to skynet. Production Flux reads `clusters/skynet` only.
+James decided the app list on 2026-11-11. vm-staging runs every name in `apps/skynet/kustomization.yaml`. DevPod, netwatch, n8n-sandbox, and audiobookshelf are in. Nothing in this plan is applied to skynet. Production Flux reads `clusters/skynet` only.
 
 ## Current state
 
@@ -129,11 +129,11 @@ These bases apply on skynet today. A staging kustomization can patch them. Movin
 
 | Base | Why a straight reuse fails | What to do |
 | --- | --- | --- |
-| `apps/base/database` | Barman plugin, PodMonitor, SMB backup PVC, logical dump CronJob, and `ScheduledBackup`. Managed roles include `n8n_gloria` at index 4, before `backup`. Instance count, 5Gi, synchronous replication, and the control-plane selector stay: 64G disks hold them. | Drop `spec.plugins` and `monitoring.enablePodMonitor`. Delete the backup PVC, CronJob, and ScheduledBackup. Omit the Gloria role and `garage-cnpg-s3`. Leave `n8n_gloria` at index 4 in the shared base. This overlay removes that index and keeps `backup` at index 5. Skynet removes the same index in `apps/skynet/database`. Preferred refactor, same PR: move the plugin stanza, `scheduled-backup.yaml`, `backup-smb-pvc.yaml`, and `backup-cronjob.yaml` into `apps/skynet/database`, which already holds `objectstore-garage.yaml`. |
+| `apps/base/database` | Barman plugin, PodMonitor, SMB backup PVC, logical dump CronJob, and `ScheduledBackup`. Instance count, 5Gi, synchronous replication, and the control-plane selector stay: 64G disks hold them. | Drop `spec.plugins` and `monitoring.enablePodMonitor`. Delete the backup PVC, CronJob, and ScheduledBackup. Omit `garage-cnpg-s3`. The shared base lists managed roles `linkding`, `mealie`, `dashboard`, `n8n_james`, and `backup`, with `backup` last. This overlay does not remove a role index. `apps/skynet/database` does not either. Preferred refactor, same PR: move the plugin stanza, `scheduled-backup.yaml`, `backup-smb-pvc.yaml`, and `backup-cronjob.yaml` into `apps/skynet/database`, which already holds `objectstore-garage.yaml`. |
 | `apps/base/linkding`, `mealie`, `n8n`, `node-red`, `audiobookshelf`, `netwatch`, `devpod` | Required `nodeAffinity` to `skynet-wrk-01` through `skynet-wrk-04`. Data claims use `longhorn` or `smb`. | Remove the skynet hostnames. Prefer workers (no control-plane label) for everything except Postgres. Point mounted claims at `local-path` and the sizes in the table. Delete every `smb` claim. |
 | `apps/base/linkding` | `LD_CSRF_TRUSTED_ORIGINS` is `https://lds.jameshomelab.org`. | Patch it to the staging origin. |
 | `apps/base/mealie` | `BASE_URL` is `https://mealie.jameshomelab.org`. | Patch it to the staging origin. |
-| `apps/base/n8n` | The backup CronJob mounts `n8n-backup-smb`. The namespace manifest is `n8n`; skynet rewrites it per customer. | Same patch style as `apps/skynet/n8n/james/kustomization.yaml`, with staging host `n8n-staging.jameshomelab.org`, database `n8n_james`, namespace `n8n-james`. Delete the backup CronJob. Include the sandbox egress policy. Leave out the BlueBubbles policy. Skynet has no Gloria overlay. |
+| `apps/base/n8n` | The backup CronJob mounts `n8n-backup-smb`. The namespace manifest is `n8n`; skynet rewrites it per customer. | Same patch style as `apps/skynet/n8n/james/kustomization.yaml`, with staging host `n8n-staging.jameshomelab.org`, database `n8n_james`, namespace `n8n-james`. Delete the backup CronJob. Include the sandbox egress policy. Leave out the BlueBubbles policy. |
 | `apps/base/cluster-dashboard` | `PUBLIC_HOST` is `home.jameshomelab.org`. The image `ghcr.io/invertedlight/cluster-dashboard:0.4.0` is not in this repo. | Patch `PUBLIC_HOST`. Keep `BASE_DOMAIN=jameshomelab.org`. |
 | `apps/base/mosquitto` | Service type is `LoadBalancer`. vm-staging has no kube-vip. This repo does not record whether k3s ServiceLB was disabled. A LoadBalancer can publish TCP 1883 on the node addresses in the same LAN as production. | Patch the Service to `ClusterIP`. |
 | `apps/base/audiobookshelf` | The Deployment mounts `audiobookshelf-library-smb`. The backup CronJob writes to that claim. | Delete the SMB claim, the backup CronJob, and the two classless PVCs. Add an empty `local-path` library. Metadata is a separate `local-path` 5Gi claim. |
@@ -160,7 +160,7 @@ Decided. The staging master list matches `apps/skynet/kustomization.yaml`.
 | netwatch | In. Local log. Monthly report posts to the staging Cursor report routine with a `[Staging]` subject. |
 | n8n-sandbox | In. Staging n8n only. |
 | devpod | In. `local-path` homes and a 10Gi `local-path` scratch per replica. No external SSH. |
-| n8n Gloria | Out. No overlay, no role, no secret, no host on vm-staging. Skynet Git does not declare her database, secrets, namespace, or PVCs. The shared base still lists role `n8n_gloria` at index 4 so this overlay can drop that index and keep `backup`. |
+| n8n Gloria | Out. No overlay, no database, no role, no secret, and no host. The shared base managed roles are `linkding`, `mealie`, `dashboard`, `n8n_james`, and `backup`. |
 
 ## 3. Order and Flux dependsOn
 
@@ -208,7 +208,7 @@ Proposed hosts are single-level. Production short names (`lds`, `abs`, `home`, `
 ### database
 
 - Overlay: `apps/vm-staging/database`, base `apps/base/database`, patches in section 1.
-- Secrets, new `kubernetes.io/basic-auth` (`username`, `password`), encrypted in this overlay: `homelab-postgres-linkding`, `homelab-postgres-mealie`, `homelab-postgres-dashboard`, `homelab-postgres-n8n-james`. No `homelab-postgres-n8n-gloria`, no `homelab-postgres-backup`, no `garage-cnpg-s3`.
+- Secrets, new `kubernetes.io/basic-auth` (`username`, `password`), encrypted in this overlay: `homelab-postgres-linkding`, `homelab-postgres-mealie`, `homelab-postgres-dashboard`, `homelab-postgres-n8n-james`. No `homelab-postgres-backup`, no `garage-cnpg-s3`.
 - Storage: `local-path` 5Gi, 3 instances, on control-plane nodes, synchronous replication kept.
 - Ingress: none. In-cluster DNS `homelab-postgres-rw.database.svc.cluster.local:5432`.
 - Cloudflare: none.
@@ -313,7 +313,7 @@ Proposed hosts are single-level. Production short names (`lds`, `abs`, `home`, `
 
 ### Gloria's n8n
 
-Out. `apps/vm-staging/n8n/kustomization.yaml` does not list `gloria`. There is no namespace `n8n-gloria`, no database `n8n_gloria`, no `homelab-postgres-n8n-gloria` secret, and no host `gloria-n8n.jameshomelab.org` or `gloria-n8n-staging.jameshomelab.org` on this cluster. Skynet Git no longer declares the overlay, Database `n8n-gloria`, Secrets `homelab-postgres-n8n-gloria` and `n8n-gloria/n8n-credentials`, namespace `n8n-gloria`, or PVCs `n8n-data-longhorn` and `n8n-backup-smb`. Her Ingress was already gone. The production wildcard `*.jameshomelab.org` stays. Role `n8n_gloria` remains at index 4 of `apps/base/database/postgres-cluster.yaml`. This overlay still removes that index. Skynet removes the same index in `apps/skynet/database/kustomization.yaml`, so the rendered production Cluster does not declare the role. Postgres database `n8n_gloria` can remain after Flux deletes the Database CR because `databaseReclaimPolicy` is `retain`.
+Out. Staging and skynet do not declare an overlay, namespace, Database, role, Secret, PVC, or host for it. Managed roles on both clusters are `linkding`, `mealie`, `dashboard`, `n8n_james`, and `backup`. The production wildcard `*.jameshomelab.org` stays.
 
 ## 5. Rollout, verification, rollback
 
@@ -347,7 +347,7 @@ kubectl --kubeconfig "${HOME}/.kube/staging-vm-cluster.yaml" get pods,pvc,ingres
 Per wave, after Ready:
 
 - Operator: `kubectl --kubeconfig "${HOME}/.kube/staging-vm-cluster.yaml" -n cnpg-system get pods`. No PodMonitor objects.
-- Database: Cluster `homelab-postgres` reports 3 instances, `storageClass` `local-path`, 5Gi. No ObjectStore, no `homelab-postgres-backup-smb`, no Garage secret, no Gloria role.
+- Database: Cluster `homelab-postgres` reports 3 instances, `storageClass` `local-path`, 5Gi. No ObjectStore, no `homelab-postgres-backup-smb`, no Garage secret. Managed roles are `linkding`, `mealie`, `dashboard`, `n8n_james`, and `backup`.
 - Apps: each pod Running, each PVC `local-path` and Bound. No PVC with `storageClassName` `longhorn`, `smb`, or `smb-uid1000`.
 - Audiobookshelf: the library mount is empty. `abs.jameshomelab.org` still serves the production library.
 - netwatch: the monthly job writes the report and POSTs it to the staging Cursor report routine. The message starts with `[Staging]`. No text arrives from the production webhook.
@@ -355,7 +355,7 @@ Per wave, after Ready:
 - DevPod: both pods Running. Each has a 20Gi home and a 10Gi scratch, both Bound on `local-path`. No `smb-uid1000` claim, no NodePort, no devpod hostname on either tunnel. `kubectl` inside the pod lists vm-staging nodes only.
 - HTTP: `curl -sI https://<app>-staging.jameshomelab.org` shows Cloudflare Access, then the empty staging app after login.
 - Linkding and Mealie: a write on staging does not appear at `lds.jameshomelab.org` or `mealie.jameshomelab.org`.
-- n8n: settings show the staging webhook URL. Namespace `n8n-james` has the two inactive command-router workflows from the import Job. This staging check left Gloria's production host alone. That Deployment was removed later, and skynet Git no longer declares her database. The Postgres database can remain until a separate cleanup because the Database reclaim policy is `retain`. `curl -sI https://n8n-staging.jameshomelab.org/webhook/` and `curl -sI https://n8n-staging.jameshomelab.org/webhook-test/` are not sent to the Access login. `curl -sI https://n8n-staging.jameshomelab.org/` is.
+- n8n: settings show the staging webhook URL. Namespace `n8n-james` has the two inactive command-router workflows from the import Job. `curl -sI https://n8n-staging.jameshomelab.org/webhook/` and `curl -sI https://n8n-staging.jameshomelab.org/webhook-test/` are not sent to the Access login. `curl -sI https://n8n-staging.jameshomelab.org/` is.
 - Mosquitto: no Service of type LoadBalancer in `mosquitto`.
 
 Disk check while the later waves land. The claims are a fraction of 64G and 128G. DevPod (40Gi of homes plus 20Gi of scratch) and the sandbox (20Gi) are the ones to watch:
