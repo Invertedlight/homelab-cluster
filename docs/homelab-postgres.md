@@ -25,7 +25,7 @@ Services on port 5432: `homelab-postgres-rw` (primary), `homelab-postgres-ro`
 
 `wal_level` is `logical`, `archive_timeout` is `5min`, `wal_keep_size` is
 `512MB`, and TLS is 1.3 only (`ssl_min_protocol_version` and
-`ssl_max_protocol_version` are `TLSv1.3`). Those are the CNPG 1.30.2 defaults.
+`ssl_max_protocol_version` are `TLSv1.3`). Those are the CNPG 1.31.0 defaults.
 The skynet Cluster spec leaves them unset, and the live parameters match.
 
 ## Application connections
