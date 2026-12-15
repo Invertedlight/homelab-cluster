@@ -61,6 +61,14 @@ and `createrole: false`. `backup` is also in `pg_read_all_data` (Secret
 `database/homelab-postgres-backup`) and owns no database. It is the logical-dump
 role.
 
+Gloria's n8n Deployment is not applied. Database `n8n_gloria`, role
+`n8n_gloria`, Secret `database/homelab-postgres-n8n-gloria`, and Secret
+`n8n-gloria/n8n-credentials` stay. The application Secret holds the encryption
+key for data already in that database. Namespace `n8n-gloria` and its PVCs stay
+with it. No pod in that namespace is declared. vm-staging still removes managed
+role index 4 from this shared Cluster spec, so the Gloria role stays at that
+index.
+
 Rotate the application Secret and the database-side Secret together. The
 database-side Secret is what CNPG reconciles. Restart the application after the
 new credential is available. A new application needs its own database, owner,

@@ -1,4 +1,4 @@
-# James only. Gloria's n8n stays on skynet.
+# James only. No Gloria overlay. Her database stays on skynet.
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 resources:
