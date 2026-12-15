@@ -2,8 +2,8 @@
 
 Verified 2026-12-09, about 07:00 CT, on skynet. Cluster
 `database/homelab-postgres`. Operator
-`ghcr.io/cloudnative-pg/cloudnative-pg:1.30.2` (Helm chart `cloudnative-pg`
-0.29.2) runs two replicas in `cnpg-system`, with PodDisruptionBudget
+`ghcr.io/cloudnative-pg/cloudnative-pg:1.31.0` (Helm chart `cloudnative-pg`
+0.30.0) runs two replicas in `cnpg-system`, with PodDisruptionBudget
 `cloudnative-pg` (`minAvailable: 1`). Deployment `plugin-barman-cloud` v0.16.0
 (Helm chart `plugin-barman-cloud` 0.9.0) is in `cnpg-system`. PostgreSQL 18.4,
 image `ghcr.io/cloudnative-pg/postgresql:18.4-standard-trixie`. Three instances,

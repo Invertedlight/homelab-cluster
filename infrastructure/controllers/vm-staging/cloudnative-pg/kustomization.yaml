@@ -1,7 +1,8 @@
 # Operator chart from infrastructure/controllers/base/cloudnative-pg.
-# The chart version below is a vm-staging-only override (0.30.0, operator
-# 1.31.0). Remove that patch once the base HelmRelease is on 0.30.0
-# (staging-first for #247). Skynet builds the base and stays on 0.29.2.
+# It takes the chart version from the base HelmRelease (0.30.0, operator
+# 1.31.0), the same as skynet. The vm-staging-only version patch from the
+# staging-first rollout (#248) is gone, because #247 moved the base to
+# 0.30.0.
 # PodMonitors stay off until monitoring-controllers is Ready. The CRDs
 # come from that release; this overlay does not wait on it.
 # This directory has no Secret, so the Flux Kustomization has no decryption block.
@@ -10,19 +11,6 @@ kind: Kustomization
 resources:
   - ../../base/cloudnative-pg
 patches:
-  # Staging-first rollout of cloudnative-pg chart 0.30.0 (PR #247).
-  # Remove this patch once
-  # infrastructure/controllers/base/cloudnative-pg/helm-release.yaml
-  # is on 0.30.0.
-  - target:
-      group: helm.toolkit.fluxcd.io
-      version: v2
-      kind: HelmRelease
-      name: cloudnative-pg
-    patch: |-
-      - op: replace
-        path: /spec/chart/spec/version
-        value: "0.30.0"
   - target:
       group: helm.toolkit.fluxcd.io
       version: v2
