@@ -148,7 +148,7 @@ Waves are separate commits. Each one adds names to `apps/vm-staging/kustomizatio
 
 Decided and installed, lighter than the first sketch (that sketch was retention `2d` and no disk):
 
-- A new HelmRelease under `monitoring/controllers/vm-staging`, reusing the base namespace and HelmRepository only. Chart version matches the skynet release so Renovate can bump them together.
+- A new HelmRelease under `monitoring/controllers/vm-staging`, reusing the base namespace and HelmRepository only. Chart version matches the skynet release. Renovate now opens the vm-staging bump as its own `staging-` PR, and the production bump waits as a `production-` branch until it is approved on the Dependency Dashboard (see `docs/restructure-cutover.md`).
 - Prometheus retention `7d`, `retentionSize` `8GB`, and a `local-path` 10Gi claim. Requests are sized for 6 small VMs. The claim prefers a worker.
 - Alertmanager disabled. `defaultRules.create` is false, and `monitoring/configs/vm-staging` stays empty. No `alertmanager-to-cursor-sms-routine-webhook`, no Telegram secret, no email, no webhook. netwatch does not gain a path to that channel either.
 - `externalLabels.cluster: vm-staging`.
