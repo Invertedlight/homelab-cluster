@@ -10,14 +10,12 @@ resources:
   - homelab-postgres-mealie-secret.yaml
   - homelab-postgres-dashboard-secret.yaml
   - homelab-postgres-n8n-james-secret.yaml
-  - homelab-postgres-n8n-gloria-secret.yaml
   - homelab-postgres-backup-secret.yaml
   - garage-cnpg-s3-secret.yaml
   - objectstore-garage.yaml
   - mealie-database.yaml
   - dashboard-database.yaml
   - n8n-james-database.yaml
-  - n8n-gloria-database.yaml
 patches:
   - path: barman-plugin.yaml
     target:
@@ -25,3 +23,14 @@ patches:
       version: v1
       kind: Cluster
       name: homelab-postgres
+  # Index 4 in apps/base/database/postgres-cluster.yaml is n8n_gloria.
+  # vm-staging removes that same index and keeps backup at index 5.
+  # This patch is skynet-only. Do not delete the base entry.
+  - target:
+      group: postgresql.cnpg.io
+      version: v1
+      kind: Cluster
+      name: homelab-postgres
+    patch: |-
+      - op: remove
+        path: /spec/managed/roles/4
