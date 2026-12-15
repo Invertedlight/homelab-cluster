@@ -174,3 +174,12 @@ patches:
       metadata:
         name: devpod-scratch-raidshare
         namespace: devpod
+# Staging version pin. It matches the base today. It exists so Renovate can
+# open a staging- PR that updates staging first.
+# After staging passes, the production- PR bumps the base to the same
+# value. Keeping this pin afterwards is recommended: the next update then
+# also lands on staging first. Removing it once the two match makes staging
+# follow the base again. See docs/plans/vm-staging-apps.md.
+images:
+  - name: mcr.microsoft.com/devcontainers/base
+    newTag: "debian@sha256:71b6fe7c4e07ec747a94a72b2a17f2f8c286eaa7b1c59862888df764efb8b6c6"

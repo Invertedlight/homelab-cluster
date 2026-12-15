@@ -3,6 +3,8 @@ kind: Kustomization
 resources:
   - ../../base/cert-manager
 patches:
+  # Staging chart version pin.
+  - path: helm-release-version.yaml
   - target:
       group: helm.toolkit.fluxcd.io
       version: v2

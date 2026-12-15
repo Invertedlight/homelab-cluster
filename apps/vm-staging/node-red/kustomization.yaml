@@ -60,3 +60,23 @@ patches:
       - op: replace
         path: /spec/storageClassName
         value: local-path-workers
+# Staging version pin. It matches the base today. It exists so Renovate can
+# open a staging- PR that updates staging first.
+# After staging passes, the production- PR bumps the base to the same
+# value. Keeping this pin afterwards is recommended: the next update then
+# also lands on staging first. Removing it once the two match makes staging
+# follow the base again. See docs/plans/vm-staging-apps.md.
+images:
+  - name: nodered/node-red
+    newTag: "5.0.9-24"
+# Staging copy of the palette list (apps/base/node-red/palette/package.json).
+# It matches the base today. Renovate's npm manager opens a staging- PR for
+# this file first. After staging passes, the production follow-up copies
+# the change into the base file. Keeping this copy afterwards is recommended
+# (the next update then also lands on staging first). Removing this copy and
+# the generator below makes staging follow the base again.
+configMapGenerator:
+  - name: node-red-gitops
+    behavior: merge
+    files:
+      - palette/package.json

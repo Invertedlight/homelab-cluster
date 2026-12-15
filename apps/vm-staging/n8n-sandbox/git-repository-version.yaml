@@ -1,0 +1,17 @@
+# Staging version pin for the n8n-sandbox chart source. It matches
+# apps/base/n8n-sandbox/git-repository.yaml today. Bump it here (together
+# with helm-release-image-tags.yaml) to move staging first.
+# After staging passes, the production- PR bumps the base to the same
+# value. Keeping this pin afterwards is recommended: the next update then
+# also lands on staging first. Removing it once the two match makes staging
+# follow the base again. See docs/plans/vm-staging-apps.md.
+# Renovate finds this tag but proposes no update, because service/vX.Y.Z is
+# not a version it can compare. This bump is manual.
+apiVersion: source.toolkit.fluxcd.io/v1
+kind: GitRepository
+metadata:
+  name: n8n-sandbox-service
+  namespace: flux-system
+spec:
+  ref:
+    tag: service/v1.9.0

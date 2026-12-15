@@ -9,11 +9,15 @@
 # - coredns-custom: kube-system ConfigMap. Rewrites search-domain hijacks
 #   inside this cluster. It does not create DNS records.
 # - kured: Sunday reboot window, one node at a time. No Secret.
+#   Its chart version is pinned for staging in
+#   kured-helm-release-version.yaml so Renovate updates staging first.
 #
 # Included, local overlay:
 # - cloudflared: namespace and Deployment from base (that directory has no
 #   Secret). The token is tunnel vm-staging, encrypted for the vm-staging
 #   age recipient, not the skynet token.
+#   cert-manager and cloudflared also carry staging version pins (chart
+#   version and image tag) so Renovate updates staging first.
 # - local-path-workers: StorageClass for the k3s local-path provisioner.
 #   WaitForFirstConsumer and allowedTopologies limit new volumes to
 #   staging-wrk-01..03. The provisioner ConfigMap stays unmanaged.
@@ -46,6 +50,8 @@ resources:
   - local-path-workers-storageclass.yaml
   - kjobs
 patches:
+  # Staging chart version pin.
+  - path: kured-helm-release-version.yaml
   # kured stays a DaemonSet, including on the control plane, so Sunday
   # reboots still reach the servers. A 32Mi limit (PR 177) made each server
   # re-read kured's own pages from the shared NVMe, 90-490 MB/s, until etcd

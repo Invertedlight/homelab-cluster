@@ -22,7 +22,7 @@ Mirror production:
 
 - `apps/skynet/kustomization.yaml` is the production master list.
 - `apps/vm-staging/kustomization.yaml` becomes the staging master list, with the same names. `n8n` is the parent directory. `apps/vm-staging/n8n/kustomization.yaml` lists `james` only.
-- Each app is `apps/vm-staging/<app>/kustomization.yaml`. It bases `../../base/<app>`, then adds staging secrets and a staging Ingress, and patches namespace, host, storage, and affinity.
+- Each app is `apps/vm-staging/<app>/kustomization.yaml`. It bases `../../base/<app>`, then adds staging secrets and a staging Ingress, and patches namespace, host, storage, and affinity. It also pins its own copy of every image, chart, or tag it would otherwise take from the base (see [Staging version pins and promotion](#staging-version-pins-and-promotion)).
 
 `clusters/vm-staging/apps.yaml` already points at `./apps/vm-staging`, decrypts with `flux-system/sops-age`, and depends on `infrastructure-controller` and `database-operator`. Listing `apps.yaml` from `clusters/vm-staging/kustomization.yaml` is what turns the master list on. Do that in the same change that first puts `database` on the master list, after the operator is ready.
 
@@ -37,6 +37,47 @@ SOPS for every new Secret:
 SOPS_AGE_KEY_FILE="${HOME}/.config/sops/age/vm-staging.agekey" \
   sops -e -i apps/vm-staging/<app>/<secret>.yaml
 ```
+
+### Staging version pins and promotion
+
+Every version a vm-staging overlay used to take straight from a base file has a staging pin in the overlay. Each pin was set to exactly what the base and the live staging cluster ran when it was added (main `6cd7fbc`), so adding them changed no rendered manifest on either cluster. A pin always wins over the base for staging, and a base change never reaches staging while the pin is there.
+
+| Workload | Pin | Form | Value when added | Renovate |
+| --- | --- | --- | --- | --- |
+| audiobookshelf | `apps/vm-staging/audiobookshelf/kustomization.yaml` | `images:` digest | `ghcr.io/advplyr/audiobookshelf@sha256:b897c33f…` | kustomize manager, digest |
+| cluster-dashboard | `apps/vm-staging/cluster-dashboard/kustomization.yaml` | `images:` newTag | `0.4.0` | kustomize manager |
+| devpod (main and init containers) | `apps/vm-staging/devpod/kustomization.yaml` | `images:` newTag with digest | `debian@sha256:71b6fe7c…` | kustomize manager, Monday group |
+| linkding | `apps/vm-staging/linkding/kustomization.yaml` | `images:` digest | `sissbruecker/linkding@sha256:e35cb50e…` | kustomize manager (no tag, so no updates today, same as the base) |
+| mealie | `apps/vm-staging/mealie/kustomization.yaml` | `images:` newTag | `v3.30.0` | kustomize manager |
+| mosquitto (main and init containers) | `apps/vm-staging/mosquitto/kustomization.yaml` | `images:` newTag | `2` | kustomize manager |
+| n8n Deployment and import Job | `apps/vm-staging/n8n/james/kustomization.yaml` | `images:` newTag | `3.5.6` | kustomize manager, same branch as `import-workflows-job.yaml` |
+| n8n-db-backup client | `apps/vm-staging/n8n/james/kustomization.yaml` | `images:` newTag | `18.6-standard-trixie` | kustomize manager |
+| n8n-sandbox SearXNG | `apps/vm-staging/n8n-sandbox/kustomization.yaml` | `images:` newTag | `2026.10.17-1c10abe2d` | kustomize manager |
+| n8n-sandbox chart | `apps/vm-staging/n8n-sandbox/git-repository-version.yaml` | GitRepository patch | `service/v1.9.0` | none (manual) |
+| n8n-sandbox images | `apps/vm-staging/n8n-sandbox/helm-release-image-tags.yaml` | HelmRelease values patch | `1.9.0` (api, runner, sandboxImage) | none (manual) |
+| netwatch (Deployment and CronJob) | `apps/vm-staging/netwatch/kustomization.yaml` | `images:` newTag with digest | `8.23.0@sha256:423fe846…` | kustomize manager, Monday group |
+| node-red (main and init containers) | `apps/vm-staging/node-red/kustomization.yaml` | `images:` newTag | `5.0.9-24` | kustomize manager |
+| node-red palette | `apps/vm-staging/node-red/palette/package.json` | `configMapGenerator` merge | copy of the base file | npm manager |
+| homelab-postgres server | `apps/vm-staging/database/postgres-image/` | `images:` newTag plus a field spec for Cluster `spec.imageName` | `18.4-standard-trixie` | kustomize manager (staging only) |
+| cert-manager | `infrastructure/controllers/vm-staging/cert-manager/helm-release-version.yaml` | HelmRelease patch | `v1.21.3` | flux manager |
+| cloudflared | `infrastructure/controllers/vm-staging/cloudflared/kustomization.yaml` | `images:` newTag | `2026.10.7` | kustomize manager |
+| cloudnative-pg | `infrastructure/controllers/vm-staging/cloudnative-pg/helm-release-version.yaml` | HelmRelease patch | `0.30.0` | flux manager |
+| kured | `infrastructure/controllers/vm-staging/kured-helm-release-version.yaml` | HelmRelease patch | `6.1.0` | flux manager |
+
+Already staging-owned, so no pin is needed: kube-prometheus-stack (`monitoring/controllers/vm-staging/kube-prometheus-stack/release.yaml`), the staging Postgres backup CronJob, the n8n import Job, the kjobs CronJobs, bluebubbles-mock, and the Flux components in `clusters/vm-staging/flux-system`. coredns-custom has no version.
+
+The Postgres server pin has its own directory because the image transformer changes every image with that name in its kustomization, and `apps/vm-staging/database/backup-cronjob.yaml` uses the same image at a different tag (the 18.6 client). The Renovate branches `renovate/staging-ghcr.io-cloudnative-pg-postgresql-18.x` and `-19.x` now carry the server pin together with the backup clients. The 19.x branch is a PostgreSQL major upgrade of the staging cluster; do not merge it without planning that upgrade.
+
+Promotion, for one update:
+
+1. Renovate opens `renovate/staging-<dependency>` with a `(staging)` title. It changes only vm-staging files: the pin, plus any staging-owned file that names the same image. Merge it. Flux rolls it out on vm-staging only.
+2. Test on vm-staging: HelmReleases Ready, pods Running and Ready, the app's own checks, and logs.
+3. On the Dependency Dashboard issue, tick the matching `production-` box. Renovate opens `renovate/production-<dependency>` with a `(production)` title, changing the base (and any skynet file). Check that it targets the same version staging tested, then merge. Flux rolls it out on skynet. Staging does not change, because its pin already has that version.
+4. Keep the pin. It now matches the base again, and the next update will also land on staging first. Remove a pin only to stop staging-first updates for that workload; staging then follows the base again.
+
+When the staging pin is ahead of the base, the production follow-up only moves the base up to the version staging tested; it does not touch the pin. If staging has moved more than once since the last promotion, promote straight to the version staging runs now. If Renovate's production branch proposes a version newer than staging runs, do not tick it yet: merge the staging PR for that version, test it, and then tick the production box. If someone changes a base version by hand, staging stays on its pin, so bump the pin first and test staging before changing the base.
+
+Manual pins (no Renovate update): change the n8n-sandbox chart tag and the three image tags together in the two staging files, test, then make the same change in `apps/base/n8n-sandbox/git-repository.yaml` and `apps/base/n8n-sandbox/helm-release.yaml`. For the Postgres server image, merge the staging PR, test, then change `imageName` in `apps/base/database/postgres-cluster.yaml` by hand in a production PR.
 
 ### Isolation (every app)
 
