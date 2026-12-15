@@ -1,7 +1,10 @@
 # Staging version pin for the cert-manager chart. It matches the base HelmRelease
 # today. It exists so Renovate (flux manager) can open a staging- PR that
-# updates staging first. The production follow-up bumps the base and
-# removes this pin once the two match.
+# updates staging first.
+# After staging passes, the production- PR bumps the base to the same
+# value. Keeping this pin afterwards is recommended: the next update then
+# also lands on staging first. Removing it once the two match makes staging
+# follow the base again. See docs/plans/vm-staging-apps.md.
 apiVersion: helm.toolkit.fluxcd.io/v2
 kind: HelmRelease
 metadata:

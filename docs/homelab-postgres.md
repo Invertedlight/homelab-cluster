@@ -17,6 +17,13 @@ checksums. Spec changes that restart pods update replicas first, then switch
 over (`primaryUpdateStrategy: unsupervised`, `primaryUpdateMethod: switchover`).
 This is application storage, not the K3s datastore.
 
+On vm-staging the server image is pinned separately in
+`apps/vm-staging/database/postgres-image/` (the same 18.4 image today), so
+Renovate updates staging first. Renovate does not read `imageName` in
+`apps/base/database/postgres-cluster.yaml`, so the skynet server image is
+bumped by hand after staging passes. See
+`docs/plans/vm-staging-apps.md` (Staging version pins and promotion).
+
 vm-staging runs a separate `homelab-postgres` and does not install this
 barman-cloud plugin or the Garage ObjectStore.
 

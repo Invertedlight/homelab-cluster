@@ -87,8 +87,11 @@ patches:
         name: audiobookshelf-backup
         namespace: audiobookshelf
 # Staging version pin. It matches the base today. It exists so Renovate can
-# open a staging- PR that updates staging first. The production follow-up
-# bumps the base and removes this pin once the two match.
+# open a staging- PR that updates staging first.
+# After staging passes, the production- PR bumps the base to the same
+# value. Keeping this pin afterwards is recommended: the next update then
+# also lands on staging first. Removing it once the two match makes staging
+# follow the base again. See docs/plans/vm-staging-apps.md.
 images:
   - name: ghcr.io/advplyr/audiobookshelf
     digest: "sha256:b897c33f05972fb1bf484f7487bc878fa91ec8691335c1db6e2929c3a7658efa"

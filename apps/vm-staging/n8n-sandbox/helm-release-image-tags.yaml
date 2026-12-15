@@ -1,8 +1,11 @@
 # Staging version pin for the n8n-sandbox images. It matches
 # apps/base/n8n-sandbox/helm-release.yaml today and must match the chart tag
 # in git-repository-version.yaml. Renovate does not track these values (they
-# have no repository field), so this bump is manual. The production
-# follow-up bumps the base and removes both pins once they match.
+# have no repository field), so this bump is manual.
+# After staging passes, the production- PR bumps the base to the same
+# value. Keeping this pin afterwards is recommended: the next update then
+# also lands on staging first. Removing it once the two match makes staging
+# follow the base again. See docs/plans/vm-staging-apps.md.
 apiVersion: helm.toolkit.fluxcd.io/v2
 kind: HelmRelease
 metadata:

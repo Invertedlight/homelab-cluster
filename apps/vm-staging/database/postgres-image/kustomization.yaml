@@ -1,9 +1,12 @@
 # Staging version pin for the homelab-postgres Cluster image
 # (spec.imageName in apps/base/database/postgres-cluster.yaml). It matches
 # the base today. It exists so Renovate can open a staging- PR that updates
-# staging first. The production follow-up bumps the base and removes this
-# pin once the two match (point ../kustomization.yaml back at
-# ../../base/database and delete this directory).
+# staging first.
+# After staging passes, the production- PR bumps the base to the same
+# value. Keeping this pin afterwards is recommended: the next update then
+# also lands on staging first. Removing it once the two match makes staging
+# follow the base again (point ../kustomization.yaml back at
+# ../../base/database and delete this directory). See docs/plans/vm-staging-apps.md.
 # The pin sits in its own directory so it only touches the Cluster. The
 # parent directory's backup-cronjob.yaml uses the same image name at a
 # different tag (the 18.6 client) and must not be rewritten.
