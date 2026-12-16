@@ -44,7 +44,6 @@
         - /etc/rancher/k3s/config.yaml.d/99-upstream-resolv.yaml
         - /etc/apt/apt.conf.d/50unattended-upgrades
         - /etc/sysctl.d/90-k3s.conf
-        - /etc/apparmor.d/cri-containerd.apparmor.d
       register: verify_files
 
     - name: Require resolv, unattended-upgrades, and sysctl contents
@@ -54,13 +53,36 @@
           - "'resolv-conf=' in (verify_files.results[1].content | b64decode)"
           - "'Automatic-Reboot \"false\"' in (verify_files.results[2].content | b64decode)"
           - "'net.ipv4.ip_forward = 1' in (verify_files.results[3].content | b64decode)"
-          - >-
-            'signal (send,receive) peer="cri-containerd.apparmor.d//&unconfined",'
-            in (verify_files.results[4].content | b64decode)
-          - >-
-            'ptrace (trace,tracedby,read,readby) peer="cri-containerd.apparmor.d//&unconfined",'
-            in (verify_files.results[4].content | b64decode)
         fail_msg: A baseline file is missing the expected production contents.
+
+    - name: Read the host copy of the containerd AppArmor profile
+      ansible.builtin.stat:
+        path: /etc/apparmor.d/cri-containerd.apparmor.d
+      register: verify_containerd_apparmor_file
+
+    - name: Require the host profile copy to match baseline_containerd_apparmor_profile
+      ansible.builtin.assert:
+        that:
+          - >-
+            verify_containerd_apparmor_file.stat.exists
+            == (baseline_containerd_apparmor_profile | default(false) | bool)
+        fail_msg: >-
+          /etc/apparmor.d/cri-containerd.apparmor.d does not match
+          baseline_containerd_apparmor_profile (since 2026-12-17 it should be absent).
+
+    - name: Read the loaded AppArmor profiles
+      ansible.builtin.command:
+        argv:
+          - cat
+          - /sys/kernel/security/apparmor/profiles
+      register: verify_apparmor_profiles
+      changed_when: false
+
+    - name: Require the containerd default AppArmor profile to be loaded in enforce mode
+      ansible.builtin.assert:
+        that:
+          - "'cri-containerd.apparmor.d (enforce)' in verify_apparmor_profiles.stdout"
+        fail_msg: cri-containerd.apparmor.d is not loaded in enforce mode.
 
     - name: Read the AppArmor unconfined workaround file
       ansible.builtin.stat:

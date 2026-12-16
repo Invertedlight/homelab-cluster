@@ -94,6 +94,21 @@
     - baseline_containerd_apparmor_profile | bool
     - baseline_containerd_apparmor_profile_file is changed
 
+- name: Remove the host copy of the containerd default AppArmor profile
+  ansible.builtin.file:
+    path: /etc/apparmor.d/cri-containerd.apparmor.d
+    state: absent
+  register: baseline_containerd_apparmor_profile_removed
+  when: not (baseline_containerd_apparmor_profile | bool)
+
+- name: Say that containerd loads its own AppArmor profile only after a reboot
+  ansible.builtin.debug:
+    msg: >-
+      /etc/apparmor.d/cri-containerd.apparmor.d was removed, but the host copy
+      stays loaded in the kernel until this node is drained and rebooted.
+      After the reboot containerd loads its own built-in profile.
+  when: baseline_containerd_apparmor_profile_removed is changed
+
 - name: Install the AppArmor unconfined workaround
   ansible.builtin.copy:
     src: 99-apparmor-unconfined-workaround.conf
@@ -155,9 +170,10 @@
       - -w
       - kernel.apparmor_restrict_unprivileged_unconfined=1
   changed_when: true
+  # Safe without the host profile copy: containerd 2.3.8 (k3s v1.36.8+k3s1)
+  # has the stacked-peer signal and ptrace rules in its own profile.
   when:
     - not (baseline_apparmor_unconfined_workaround | bool)
-    - baseline_containerd_apparmor_profile | bool
     - baseline_apparmor_restrict_live.stdout | trim == '0'
 
 - name: Install pciutils for the wrk-04 auto-power-on unit

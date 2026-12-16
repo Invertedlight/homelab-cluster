@@ -47,9 +47,9 @@ baseline_kernel_reboot_force: false
 # kernel.apparmor_restrict_unprivileged_unconfined = 0 is set for every
 # production node, skynet-wrk-04 included, through group_vars/skynet.yaml.
 #
-# Why it is on: the patched containerd profile in files/cri-containerd.apparmor.d
-# fixes the SIGURG regression (kernel 7.0.0-42+, LP #2172640), but it does not
-# stop a host AppArmor profile from attaching inside a container. With the
+# Why it is on: containerd's default profile (built into k3s v1.36.8+k3s1,
+# containerd 2.3.8) fixes the SIGURG regression (kernel 7.0.0-42+, LP #2172640),
+# but it does not stop a host AppArmor profile from attaching inside a container. With the
 # sysctl at Ubuntu's default of 1, runc's switch into cri-containerd.apparmor.d
 # is stacked (cri-containerd.apparmor.d//&unconfined), so /etc/apparmor.d/mosquitto
 # attaches to /usr/sbin/mosquitto and blocks its config file. Production
@@ -58,10 +58,18 @@ baseline_kernel_reboot_force: false
 # /usr/lib/sysctl.d/10-apparmor.conf.
 baseline_apparmor_unconfined_workaround: false
 
-# Install and load the patched containerd default AppArmor profile. apparmor.service
-# loads it at boot before k3s, and containerd reuses an already-loaded profile.
-# Drop this once the installed k3s bundles containerd 2.3.8 or later.
-baseline_containerd_apparmor_profile: true
+# Host copy of the containerd default AppArmor profile (files/cri-containerd.apparmor.d:
+# the containerd v2.3.2 template plus the two stacked-peer rules from containerd #14590).
+# Off since 2026-12-17: k3s v1.36.8+k3s1 bundles containerd 2.3.8, whose built-in
+# profile already has those rules, and the host copy was removed from all 7
+# production nodes (drain + reboot each) that day.
+# false: the role deletes /etc/apparmor.d/cri-containerd.apparmor.d. The deleted
+#   copy stays loaded in the kernel until the node is drained and rebooted; after
+#   the reboot containerd loads its own profile.
+# true (rollback only): the role installs and loads the host copy again.
+#   apparmor.service loads it at boot before k3s, and containerd reuses an
+#   already-loaded profile.
+baseline_containerd_apparmor_profile: false
 
 # wrk-04 AFTERG3 auto-power-on unit. The role default is off.
 # skynet-wrk-04 sets baseline_afterg3_autopoweron: true in its host_vars.
