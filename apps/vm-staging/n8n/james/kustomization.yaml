@@ -1,4 +1,4 @@
-# Staging James n8n. No Gloria overlay, no BlueBubbles egress.
+# Staging James n8n. No BlueBubbles egress.
 # Namespace on this cluster is n8n-james.
 # Job n8n-import-workflows imports apps/vm-staging/n8n/james/workflows
 # and leaves both workflows inactive. The BlueBubbles copy posts to

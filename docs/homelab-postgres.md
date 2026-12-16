@@ -54,47 +54,15 @@ CNPG `Database` resources in `database` (`ensure: present`):
 | `dashboard` | `dashboard` | `dashboard` | `homelab-postgres-dashboard` | `cluster-dashboard/cluster-dashboard-database` (`uri`) |
 | `n8n_james` | `n8n-james` | `n8n_james` | `homelab-postgres-n8n-james` | `n8n-james/n8n-credentials` |
 
-The skynet Cluster applies managed roles `linkding`, `mealie`, `dashboard`,
-`n8n_james`, and `backup`. Each has `login: true`, `superuser: false`,
-`createdb: false`, and `createrole: false`. `backup` is also in
-`pg_read_all_data` (Secret `database/homelab-postgres-backup`) and owns no
-database. It is the logical-dump role.
-
-`apps/base/database/postgres-cluster.yaml` still lists `n8n_gloria` at managed
-role index 4, with `backup` at index 5. That base entry stays.
-`apps/vm-staging/database/kustomization.yaml` removes index 4, so staging
-keeps `backup`. Deleting the base entry would shift `backup` to index 4, and
-the staging patch would remove `backup`. Skynet removes the same index in
-`apps/skynet/database/kustomization.yaml`. The rendered production Cluster
-does not declare `n8n_gloria` and does not reference Secret
-`homelab-postgres-n8n-gloria`.
-
-Git does not declare Gloria's n8n. There is no `apps/skynet/n8n/gloria`
-overlay, no Database `n8n-gloria`, and no Secrets
-`database/homelab-postgres-n8n-gloria` or `n8n-gloria/n8n-credentials`.
-Namespace `n8n-gloria` and PVCs `n8n-data-longhorn` and `n8n-backup-smb` are
-not in the skynet build. Her Ingress was already removed. Production DNS is
-the wildcard `*.jameshomelab.org` on the skynet tunnel
-(`infrastructure/controllers/base/cloudflared/README.md`). There is no
-per-app record for `gloria-n8n.jameshomelab.org`.
-
-Flux prune deletes the Kubernetes objects that leave Git. It does not drop
-the Postgres database. On 2026-12-15 the live Database `n8n-gloria` had
-`databaseReclaimPolicy: retain` (also the CNPG default), so deleting that CR
-leaves database `n8n_gloria`. CNPG leaves a role that disappears from
-`spec.managed.roles` in PostgreSQL. `DROP ROLE n8n_gloria` fails while that
-role still owns the database. The nightly logical dump writes every
-connectable database, so it keeps writing `n8n_gloria.dump` on
-`homelab-postgres-backup-smb` until the database is gone. Those shared dumps
-are kept for 14 days.
-
-Both of her PVCs' PersistentVolumes use reclaim policy `Retain`. Deleting the
-claims releases the volumes and leaves the data. The SMB claim holds the
-`n8n_gloria-*.dump` files (17 files on 2026-12-15). Longhorn backups of
-`pvc-47af764e-4a74-4175-98de-d14750986510` are outside this repo. A later
-cleanup, separate from the Git change, has to drop database `n8n_gloria`,
-then drop role `n8n_gloria`, delete the retained PersistentVolumes and the
-SMB dump files, and delete those Longhorn backups.
+The skynet Cluster and the vm-staging Cluster apply the same managed roles:
+`linkding`, `mealie`, `dashboard`, `n8n_james`, and `backup`. Each has
+`login: true`, `superuser: false`, `createdb: false`, and `createrole: false`.
+`backup` is also in `pg_read_all_data` (Secret
+`database/homelab-postgres-backup`) and owns no database. It is the
+logical-dump role. `apps/base/database/postgres-cluster.yaml` lists those
+five roles, with `backup` last. Neither
+`apps/skynet/database/kustomization.yaml` nor
+`apps/vm-staging/database/kustomization.yaml` removes a managed role.
 
 Rotate the application Secret and the database-side Secret together. The
 database-side Secret is what CNPG reconciles. Restart the application after the
