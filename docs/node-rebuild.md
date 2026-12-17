@@ -115,7 +115,7 @@ scripts/node-rebuild.zsh baseline skynet-wrk-01 reboot
 
 The reboot flag is refused while k3s is still installed, unless you also pass `-e baseline_kernel_reboot_force=true` on the playbook yourself. Do not do that on a node that is still Ready.
 
-4. Join. Control planes join `https://192.168.68.40:6443` as servers. Workers join as agents. The installer and the amd64 binary are pinned to `v1.36.3+k3s1` and checked with SHA-256. The playbook refuses a node that is already Ready unless `-e k3s_rejoin_override=true`.
+4. Join. Control planes join `https://192.168.68.40:6443` as servers. Workers join as agents. The installer and the amd64 binary are pinned to `v1.36.8+k3s1` and checked with SHA-256. The playbook refuses a node that is already Ready unless `-e k3s_rejoin_override=true`.
 
 ```zsh
 scripts/node-rebuild.zsh join skynet-wrk-01
@@ -216,7 +216,7 @@ Control planes also get `tls-san: [192.168.68.40]` and `write-kubeconfig-mode: "
 
 ## Verification
 
-`verify` checks the running kernel, the holds, `iscsid`, the resolv drop-in, unattended-upgrades with automatic reboot off, the sysctl files, live `ip_forward`, the containerd AppArmor profile and the AppArmor sysctl for that host, that `wrk04-autopoweron.service` is enabled and active where `baseline_afterg3_autopoweron` is true (`skynet-wrk-04`), `overlay` and `br_netfilter`, k3s `v1.36.3+k3s1`, and a Ready uncordoned node with the Longhorn label and without `maintenance`.
+`verify` checks the running kernel, the holds, `iscsid`, the resolv drop-in, unattended-upgrades with automatic reboot off, the sysctl files, live `ip_forward`, the containerd AppArmor profile and the AppArmor sysctl for that host, that `wrk04-autopoweron.service` is enabled and active where `baseline_afterg3_autopoweron` is true (`skynet-wrk-04`), `overlay` and `br_netfilter`, k3s `v1.36.8+k3s1`, and a Ready uncordoned node with the Longhorn label and without `maintenance`.
 
 Also spot-check:
 
