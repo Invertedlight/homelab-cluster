@@ -25,7 +25,7 @@
   },
   "packageRules": [
     {
-      "description": "vm-staging is in scope with skynet: apps/vm-staging, clusters/vm-staging, infrastructure/controllers/vm-staging, and monitoring controllers and configs for vm-staging, plus the shared bases. minimumReleaseAge is 3 days for all of these paths. Staging and production are split into separate PRs by the path rules at the end of packageRules.",
+      "description": "vm-staging is in scope with skynet: apps/vm-staging, clusters/vm-staging, infrastructure/controllers/vm-staging, and monitoring controllers and configs for vm-staging, plus the shared bases. minimumReleaseAge is 3 days for all of these paths. Docker Hub images are aged from tag_last_pushed. Docker images with no release timestamp are not held; see the docker package rule. Helm charts and GitHub releases still require a timestamp. Staging and production are split into separate PRs by the path rules at the end of packageRules.",
       "matchFileNames": [
         "apps/base/**",
         "apps/skynet/**",
@@ -42,6 +42,11 @@
         "monitoring/configs/vm-staging/**"
       ],
       "minimumReleaseAge": "3 days"
+    },
+    {
+      "description": "Docker images. When a release has a timestamp, minimumReleaseAge still waits 3 days. Docker Hub's timestamp is tag_last_pushed. Renovate 44.227.4 discards every Docker Hub timestamp if a later tags page fails, and anonymous Docker Hub requests fail on page 11, so the Renovate cronjob sets RENOVATE_DOCKER_MAX_PAGES=10 to keep the dates on the newest 1000 tags. ghcr.io, quay.io, docker.n8n.io, and other registries do not provide a timestamp this version accepts. Renovate does not use publisher-controlled image created dates. minimumReleaseAgeBehaviour timestamp-optional lets an update with no timestamp proceed, which unblocks those registries. A Docker Hub tag that has tag_last_pushed still waits 3 days, including when that field is reset by a rebuild. Helm charts, GitHub releases, and npm are unchanged and still require a timestamp.",
+      "matchDatasources": ["docker"],
+      "minimumReleaseAgeBehaviour": "timestamp-optional"
     },
     {
       "description": "Batch digest and patch updates into Monday PRs titled weekly minor-noise, one for staging and one for production (split by the path rules at the end of packageRules). Major updates stay separate. Minor updates stay separate because they are not in this group. The app images listed here stay separate and are not automerged, including a vm-staging copy of the same image. The Renovate image is handled by the next rule.",
