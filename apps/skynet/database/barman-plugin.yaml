@@ -11,4 +11,4 @@ spec:
       isWALArchiver: true
       parameters:
         barmanObjectName: garage
-        serverName: homelab-postgres
+        serverName: homelab-postgres-pg19
