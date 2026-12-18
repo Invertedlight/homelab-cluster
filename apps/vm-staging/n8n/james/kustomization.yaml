@@ -144,4 +144,4 @@ images:
   - name: docker.n8n.io/n8nio/n8n
     newTag: "3.7.2"
   - name: ghcr.io/cloudnative-pg/postgresql
-    newTag: "18.6-standard-trixie"
+    newTag: "18.7-standard-trixie"
