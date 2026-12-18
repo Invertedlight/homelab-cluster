@@ -7,3 +7,7 @@ data:
   RENOVATE_AUTODISCOVER: "false"
   RENOVATE_GIT_AUTHOR: "Renovate Bot <bot@renovateapp.com>"
   RENOVATE_PLATFORM: "github"
+  # Anonymous Docker Hub tag listing returns 403 from page 11. Renovate 44.227.4
+  # then drops tag_last_pushed for every tag, so minimumReleaseAge never clears.
+  # Ten pages is the last page that succeeds and keeps those release dates.
+  RENOVATE_DOCKER_MAX_PAGES: "10"
