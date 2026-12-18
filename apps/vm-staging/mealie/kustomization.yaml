@@ -70,4 +70,4 @@ patches:
 # follow the base again. See docs/plans/vm-staging-apps.md.
 images:
   - name: ghcr.io/mealie-recipes/mealie
-    newTag: "v3.30.0"
+    newTag: "v3.33.0"
