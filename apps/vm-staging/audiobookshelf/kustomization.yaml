@@ -94,4 +94,4 @@ patches:
 # follow the base again. See docs/plans/vm-staging-apps.md.
 images:
   - name: ghcr.io/advplyr/audiobookshelf
-    digest: "sha256:b897c33f05972fb1bf484f7487bc878fa91ec8691335c1db6e2929c3a7658efa"
+    digest: "sha256:2a75a62a6f03133ec03a9464f925269fb97c9ccc2d044a469641d79297cf10ed"
