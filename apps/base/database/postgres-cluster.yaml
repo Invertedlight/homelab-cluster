@@ -4,7 +4,7 @@ metadata:
   name: homelab-postgres
 spec:
   instances: 3
-  imageName: ghcr.io/cloudnative-pg/postgresql:18.4-standard-trixie
+  imageName: ghcr.io/cloudnative-pg/postgresql:19.0-standard-trixie
   # Spec changes that restart pods: replicas first, then a switchover (no
   # in-place primary restart).
   primaryUpdateStrategy: unsupervised
