@@ -12,7 +12,7 @@ spec:
         spec:
           containers:
             - name: renovate
-              image: renovate/renovate:45.35.2
+              image: renovate/renovate:45.38.0
               args:
                 - Invertedlight/homelab-cluster
 
