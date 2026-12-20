@@ -68,7 +68,7 @@ patches:
 # follow the base again. See docs/plans/vm-staging-apps.md.
 images:
   - name: nodered/node-red
-    newTag: "5.0.10-24"
+    newTag: "5.0.11-24"
 # Staging copy of the palette list (apps/base/node-red/palette/package.json).
 # It matches the base today. Renovate's npm manager opens a staging- PR for
 # this file first. After staging passes, the production follow-up copies
