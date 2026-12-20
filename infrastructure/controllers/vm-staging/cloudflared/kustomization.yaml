@@ -59,4 +59,4 @@ patches:
 # follow the base again. See docs/plans/vm-staging-apps.md.
 images:
   - name: cloudflare/cloudflared
-    newTag: "2026.12.0"
+    newTag: "2026.12.1"
