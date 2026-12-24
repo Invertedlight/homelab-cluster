@@ -142,6 +142,6 @@ patches:
 # CronJob client image from apps/base/n8n.
 images:
   - name: docker.n8n.io/n8nio/n8n
-    newTag: "3.8.1"
+    newTag: "3.8.2"
   - name: ghcr.io/cloudnative-pg/postgresql
     newTag: "19.0-standard-trixie"
