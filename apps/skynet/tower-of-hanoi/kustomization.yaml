@@ -1,0 +1,9 @@
+# Production Tower of Hanoi. Shared Deployment, Service, and Namespace come
+# from apps/base/tower-of-hanoi. Image tag lives in that base so Renovate
+# can open a production PR after staging has tested the same version.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: tower-of-hanoi
+resources:
+  - ../../base/tower-of-hanoi/
+  - ingress.yaml
