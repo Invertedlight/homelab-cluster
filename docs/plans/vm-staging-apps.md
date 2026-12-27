@@ -134,7 +134,7 @@ These bases apply on skynet today. A staging kustomization can patch them. Movin
 | `apps/base/linkding` | `LD_CSRF_TRUSTED_ORIGINS` is `https://lds.jameshomelab.org`. | Patch it to the staging origin. |
 | `apps/base/mealie` | `BASE_URL` is `https://mealie.jameshomelab.org`. | Patch it to the staging origin. |
 | `apps/base/n8n` | The backup CronJob mounts `n8n-backup-smb`. The namespace manifest is `n8n`; skynet rewrites it per customer. | Same patch style as `apps/skynet/n8n/james/kustomization.yaml`, with staging host `n8n-staging.jameshomelab.org`, database `n8n_james`, namespace `n8n-james`. Delete the backup CronJob. Include the sandbox egress policy. Leave out the BlueBubbles policy. |
-| `apps/base/cluster-dashboard` | `PUBLIC_HOST` is `home.jameshomelab.org`. The image `ghcr.io/invertedlight/cluster-dashboard:0.4.0` is not in this repo. | Patch `PUBLIC_HOST`. Keep `BASE_DOMAIN=jameshomelab.org`. |
+| `apps/base/cluster-dashboard` | `PUBLIC_HOST` is `dashboard.jameshomelab.org`. The image `ghcr.io/invertedlight/cluster-dashboard:0.4.0` is not in this repo. | Patch `PUBLIC_HOST`. Keep `BASE_DOMAIN=jameshomelab.org`. |
 | `apps/base/mosquitto` | Service type is `LoadBalancer`. vm-staging has no kube-vip. This repo does not record whether k3s ServiceLB was disabled. A LoadBalancer can publish TCP 1883 on the node addresses in the same LAN as production. | Patch the Service to `ClusterIP`. |
 | `apps/base/audiobookshelf` | The Deployment mounts `audiobookshelf-library-smb`. The backup CronJob writes to that claim. | Delete the SMB claim, the backup CronJob, and the two classless PVCs. Add an empty `local-path` library. Metadata is a separate `local-path` 5Gi claim. |
 | `apps/base/devpod` | Home is `longhorn` 20Gi. Scratch is one shared `smb-uid1000` 500Gi claim (`devpod-scratch-raidshare`). Quota allows 3Ti of claims. GitHub token is the production secret. The nodeport controller publishes SSH on the nodes. | `local-path` homes, 20Gi. Replace the shared scratch claim with a 10Gi `local-path` volumeClaimTemplate per replica. Drop `nodeport-controller.yaml`. Lower `requests.storage` from 3Ti to 80Gi (planned claims are 60Gi). New GitHub token. |
@@ -203,7 +203,7 @@ Decided and installed, lighter than the first sketch (that sketch was retention 
 
 Cloudflare, for every HTTP app: the connector for tunnel `vm-staging` is already in-cluster. Each public name still needs a tunnel ingress rule to `http://traefik.kube-system.svc.cluster.local:80`, an explicit proxied CNAME to `4d5bec49-fe28-4a85-bb5b-1727b4cd46f9.cfargotunnel.com`, and a James-only Access application (`infrastructure/controllers/base/cloudflared/README.md`). Those three are Cloudflare-side. This repo does not record which names were created. Section 5 verifies them before the Ingress is merged. Staging uses this tunnel only. The production tunnel token stays in `infrastructure/controllers/skynet/cloudflared`.
 
-Proposed hosts are single-level. Production short names (`lds`, `abs`, `home`, `grs`, `nodered`, `james-n8n`, `searxng`) are a different string. If the pre-created DNS used the short name, use that name in the Ingress and skip the proposed name.
+Proposed hosts are single-level. Production short names (`lds`, `abs`, `dashboard`, `grs`, `nodered`, `james-n8n`, `searxng`) are a different string. If the pre-created DNS used the short name, use that name in the Ingress and skip the proposed name.
 
 ### database
 
@@ -229,7 +229,7 @@ Proposed hosts are single-level. Production short names (`lds`, `abs`, `home`, `
 - Overlay: `apps/vm-staging/cluster-dashboard`, base `apps/base/cluster-dashboard`. Patch `PUBLIC_HOST`.
 - Secrets, new values: `cluster-dashboard-database` keys `username`, `password`, `uri`, `secret-key`. `uri` uses the staging role and `homelab-postgres-rw.database.svc.cluster.local`. `cluster-dashboard-auth` keys `admin-username`, `admin-password-hash`, `session-secret`, `totp-secret`. A new TOTP secret means a new authenticator entry.
 - Storage: none. Database `dashboard` owned by `dashboard`. Reuse the Database manifest shape from `apps/skynet/database/dashboard-database.yaml` (it holds no password) and put the new password only in the staging secret.
-- Ingress: `cluster-dashboard-staging.jameshomelab.org`, service port 8080.
+- Ingress: `dashboard-staging.jameshomelab.org`, service port 8080.
 - Cloudflare: route, CNAME, and James-only Access for that host. Verify before merge.
 - External: reads Ingresses in this cluster only (`apps/base/cluster-dashboard/rbac.yaml`). It has no path to skynet.
 

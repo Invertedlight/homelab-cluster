@@ -9,10 +9,11 @@ metadata:
 spec:
   ingressClassName: traefik
   tls:
+    # Served by the Traefik TLSStore default *.jameshomelab.org certificate.
     - hosts:
-        - home.jameshomelab.org
+        - dashboard.jameshomelab.org
   rules:
-    - host: home.jameshomelab.org
+    - host: dashboard.jameshomelab.org
       http:
         paths:
           - path: /

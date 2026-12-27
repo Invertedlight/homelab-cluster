@@ -10,7 +10,7 @@ appears “down”.
 This ConfigMap is the k3s-supported `coredns-custom` import. It rewrites
 `<something.with.dots>.jameshomelab.org` back to `<something.with.dots>` so
 CoreDNS looks up the original name. Single-label public hosts
-(`home.jameshomelab.org`) are not rewritten.
+(`dashboard.jameshomelab.org`) are not rewritten.
 
 Optional host-level follow-up (does not restart K3s unless you set
 `restart_k3s=true`):

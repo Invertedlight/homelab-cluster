@@ -32,7 +32,7 @@ spec:
             - name: BASE_DOMAIN
               value: jameshomelab.org
             - name: PUBLIC_HOST
-              value: home.jameshomelab.org
+              value: dashboard.jameshomelab.org
             - name: DATABASE_URL
               valueFrom:
                 secretKeyRef:
