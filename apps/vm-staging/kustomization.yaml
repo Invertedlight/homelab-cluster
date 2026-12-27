@@ -19,3 +19,5 @@ resources:
   - audiobookshelf
   - bluebubbles-mock
   - home-assistant
+  - solitaire
+  - tower-of-hanoi
