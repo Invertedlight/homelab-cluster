@@ -18,7 +18,7 @@ patches:
     patch: |-
       - op: replace
         path: /spec/template/spec/containers/0/env/2/value
-        value: cluster-dashboard-staging.jameshomelab.org
+        value: dashboard-staging.jameshomelab.org
       - op: add
         path: /spec/template/spec/affinity
         value:

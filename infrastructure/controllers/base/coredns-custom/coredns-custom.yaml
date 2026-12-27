@@ -4,7 +4,7 @@
 # `<name>.jameshomelab.org` and Cloudflare answers them.
 #
 # Rewrite only when the label before jameshomelab.org itself contains a dot, so
-# real public hosts (home.jameshomelab.org, lds.jameshomelab.org) stay unchanged.
+# real public hosts (dashboard.jameshomelab.org, lds.jameshomelab.org) stay unchanged.
 apiVersion: v1
 kind: ConfigMap
 metadata:

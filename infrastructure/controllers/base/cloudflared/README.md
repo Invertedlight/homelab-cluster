@@ -16,7 +16,7 @@ Browser → https://<app>.jameshomelab.org
 
 Cloudflare holds one catch-all hostname (`*.jameshomelab.org`) aimed at Traefik.
 New apps only need a Kubernetes Ingress (and a working Service). Examples:
-`lds`, `abs`, `grs`, `mealie`, `home`.
+`lds`, `abs`, `grs`, `mealie`, `dashboard`.
 
 ## Secret
 
