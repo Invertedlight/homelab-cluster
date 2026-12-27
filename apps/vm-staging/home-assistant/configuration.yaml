@@ -1,0 +1,16 @@
+# Seeded onto the PVC only when /config/configuration.yaml is missing.
+# Later edits on the volume are kept. Git-managed indoor weather lives in
+# packages/indoor_weather.yaml, which the init container refreshes every start.
+default_config:
+
+homeassistant:
+  packages: !include_dir_named packages
+
+# Home Assistant 2026.8+ stores reverse-proxy HTTP settings in
+# /config/.storage/http (Settings > System > Network). The init container
+# seeds that file on a fresh volume with use_x_forwarded_for and the
+# Traefik / cluster pod CIDRs. Do not add an http: block here.
+
+automation: !include automations.yaml
+script: !include scripts.yaml
+scene: !include scenes.yaml

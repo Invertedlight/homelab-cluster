@@ -153,6 +153,14 @@ const tempGauge = flow.find((node) => node.id === "4156c212eb25e8c4");
 if (!tempGauge || tempGauge.value !== "payload.temperature") {
   fail("temperature gauge is not bound to payload.temperature");
 }
+const outsideHumGauge = flow.find((node) => node.id === "f60a3c92e4d51781");
+if (!outsideHumGauge || outsideHumGauge.title !== "Outside Humidity" || outsideHumGauge.value !== "payload") {
+  fail("outside humidity gauge is missing or not bound to payload");
+}
+const indoorHumGauge = flow.find((node) => node.id === "a71b4d03f5e62892");
+if (!indoorHumGauge || indoorHumGauge.title !== "Indoor Humidity" || indoorHumGauge.value !== "payload") {
+  fail("indoor humidity gauge is missing or not bound to payload");
+}
 
 const pressureFn = flow.find((node) => node.id === "433a5c43e967832e");
 if (!pressureFn || String(pressureFn.func).indexOf("msg.ui_update") === -1) {
@@ -250,8 +258,8 @@ if (!(outsideGroup.order < gaugesGroup.order && gaugesGroup.order < outdoorGroup
 }
 
 const gauges = flow.filter((node) => node.type === "ui-gauge");
-if (gauges.length !== 5) {
-  fail("expected outdoor temperature, pressure, and three indoor gauges");
+if (gauges.length !== 7) {
+  fail("expected outside temp, outside humidity, indoor humidity, pressure, and three indoor temperature gauges");
 }
 for (const gauge of gauges) {
   if (gauge.group !== gaugesGroup.id) {
@@ -285,8 +293,10 @@ function widgetByTitle(title, type) {
   }
   return node;
 }
-widgetByTitle("Outdoor Temperature", "ui-gauge");
-widgetByTitle("Barometric Pressure", "ui-gauge");
+widgetByTitle("Outside Temp", "ui-gauge");
+widgetByTitle("Outside Humidity", "ui-gauge");
+widgetByTitle("Indoor Humidity", "ui-gauge");
+widgetByTitle("Pressure", "ui-gauge");
 widgetByTitle("Hallway (Thermostat)", "ui-gauge");
 widgetByTitle("Main Floor", "ui-gauge");
 widgetByTitle("Bedroom", "ui-gauge");
@@ -297,6 +307,14 @@ widgetByTitle("Outside Pressure", "ui-text");
 widgetByTitle("Sunrise", "ui-text");
 widgetByTitle("Sunset", "ui-text");
 widgetByTitle("Today's Forecast", "ui-text");
+const gaugeOrder = flow
+  .filter((node) => node.type === "ui-gauge")
+  .sort((a, b) => a.order - b.order)
+  .map((node) => node.title)
+  .join(",");
+if (gaugeOrder !== "Outside Temp,Outside Humidity,Indoor Humidity,Pressure,Hallway (Thermostat),Main Floor,Bedroom") {
+  fail("Gauges group order is not Outside Temp, humidity gauges, Pressure, then indoor temperatures: " + gaugeOrder);
+}
 for (const title of ["Outside Temperature", "Outside Pressure", "Sunrise", "Sunset", "Today's Forecast"]) {
   const widget = widgetByTitle(title, "ui-text");
   if (widget.group !== outsideGroup.id) {
@@ -713,6 +731,21 @@ if (
 if (!updateOutside || updateOutside.outputs !== 5 || !wiresTo(weatherMqtt, updateOutside.id)) {
   fail("Outside Weather MQTT is not wired to the dashboard updater");
 }
+const storeOutside = flow.find((node) => node.name === "Store Outside Weather");
+const applyOutside = flow.find((node) => node.name === "Apply Outside Weather");
+if (!storeOutside || storeOutside.type !== "function" || !wiresTo(parseWeather, storeOutside.id) || !wiresTo(storeOutside, "d573406aaa5189d4")) {
+  fail("parsed outside weather is not persisted through WeatherDataInsert");
+}
+if (
+  String(storeOutside.func).indexOf("insert into public.weatherdata") === -1 ||
+  String(storeOutside.func).indexOf("$1") === -1 ||
+  String(storeOutside.func).indexOf("altitude") === -1
+) {
+  fail("outside weather store is not a parameterized public.weatherdata insert with altitude");
+}
+if (!applyOutside || applyOutside.outputs !== 8 || !wiresTo(parseWeather, applyOutside.id) || !wiresTo(weatherMqtt, applyOutside.id)) {
+  fail("outside weather lookup is not wired to the gauge and chart updater");
+}
 for (const title of ["Outside Temperature", "Outside Pressure", "Sunrise", "Sunset", "Today's Forecast"]) {
   if (!wiresTo(updateOutside, widgetByTitle(title, "ui-text").id)) {
     fail("Outside Weather updater is not wired to " + title);
@@ -730,6 +763,7 @@ if (
   (String(built.url).indexOf("timezone=America/Chicago") === -1 &&
     String(built.url).indexOf("timezone=America%2FChicago") === -1) ||
   String(built.url).indexOf("temperature_2m") === -1 ||
+  String(built.url).indexOf("relative_humidity_2m") === -1 ||
   String(built.url).indexOf("pressure_msl") === -1 ||
   String(built.url).indexOf("sunrise") === -1 ||
   String(built.url).indexOf("sunset") === -1 ||
@@ -747,6 +781,7 @@ const parsed = runFunction(
     payload: {
       current: {
         temperature_2m: 63.9,
+        relative_humidity_2m: 44,
         pressure_msl: 1025.1,
         surface_pressure: 999.4,
         weather_code: 2,
@@ -770,6 +805,12 @@ if (!parsed || parsed.topic !== "weather/outside" || parsed.retain !== true) {
 const weatherPayload = typeof parsed.payload === "string" ? JSON.parse(parsed.payload) : parsed.payload;
 if (weatherPayload.temperature_f !== 63.9) {
   fail("Open-Meteo parser did not keep current temperature in °F");
+}
+if (weatherPayload.humidity !== 44) {
+  fail("Open-Meteo parser did not keep relative_humidity_2m");
+}
+if (weatherPayload.surface_pressure_hpa !== 999.4) {
+  fail("Open-Meteo parser did not keep station surface pressure in hPa");
 }
 if (weatherPayload.pressure_hpa !== 1025.1 || weatherPayload.pressure_inhg !== 30.27) {
   fail("Open-Meteo parser did not convert 1025.1 hPa to 30.27 inHg");
@@ -827,11 +868,85 @@ if (String(outsideDisplayed[4].payload).indexOf("Partly cloudy") === -1) {
   fail("Outside Weather dashboard text is missing today's forecast");
 }
 
-const restore = flow.find((node) => node.name === "Restore Latest Gauges");
-if (!restore || restore.type !== "function" || restore.outputs !== 9 || !wiresTo(historyQuery, restore.id)) {
-  fail("startup weatherdata query is not wired to Restore Latest Gauges");
+const storedOutside = runFunction(
+  storeOutside.func,
+  { payload: parsed.payload },
+  {},
+  { STATION_ALTITUDE_FT: 789.3, WEATHER_LAT: 29.56, WEATHER_LON: -98.23 }
+);
+if (
+  !storedOutside ||
+  !storedOutside.query ||
+  storedOutside.query.text.indexOf("insert into public.weatherdata") === -1 ||
+  storedOutside.query.values[0] !== 789.3 ||
+  storedOutside.query.values[1] !== 999.4 ||
+  storedOutside.query.values[2] !== 63.9 ||
+  storedOutside.query.values[3] !== 44
+) {
+  fail("outside weather insert did not persist altitude, station hPa, °F, and humidity");
 }
-const outdoorTempGauge = widgetByTitle("Outdoor Temperature", "ui-gauge");
+
+const applyGlobals = {};
+const applied = runFunction(
+  applyOutside.func,
+  { payload: parsed.payload },
+  applyGlobals,
+  { STATION_ALTITUDE_FT: 789.3 }
+);
+if (!Array.isArray(applied) || applied.length !== 8) {
+  fail("outside weather apply did not emit gauges, charts, and text widgets");
+}
+if (!applied[0] || applied[0].payload.temperature !== 63.9) {
+  fail("outside weather apply did not populate the Outside Temp gauge in °F");
+}
+if (!applied[1] || applied[1].payload !== 44) {
+  fail("outside weather apply did not populate the Outside Humidity gauge");
+}
+if (!applied[2] || typeof applied[2].payload.adj_pressure !== "number" || applied[2].payload.adj_pressure < 20 || applied[2].payload.adj_pressure > 40) {
+  fail("outside weather apply did not populate the Pressure gauge in inHg");
+}
+if (applyGlobals.temperature !== 63.9 || applyGlobals.humidity !== 44 || typeof applyGlobals.pressure !== "number") {
+  fail("outside weather apply did not cache outdoor readings in global context");
+}
+assertLivePoint(runFunction(outdoorTempFn.func, {}, applyGlobals), "Outdoor", 63.9, "Open-Meteo outdoor temperature");
+assertLivePoint(runFunction(outdoorHumFn.func, {}, applyGlobals), "Outdoor", 44, "Open-Meteo outdoor humidity");
+
+const restoreInject = flow.find((node) => node.name === "Restore Latest Gauges On Start");
+const restoreQuery = flow.find((node) => node.name === "Restore Gauges Query");
+const restore = flow.find((node) => node.name === "Restore Latest Gauges");
+if (!restoreInject || restoreInject.once !== true) {
+  fail("startup gauge restore inject is missing or does not run on start");
+}
+const restoreSql = (((restoreInject.props || []).find((prop) => prop.p === "query") || {}).v) || "";
+for (const column of [
+  "temperature",
+  "humidity",
+  "pressure",
+  "indoor_humidity",
+  "indoor_temp_hallway",
+  "indoor_temp_main_floor",
+  "indoor_temp_bedroom",
+]) {
+  if (
+    restoreSql.indexOf("public.weatherdata") === -1 ||
+    restoreSql.indexOf(column + " is not null") === -1 ||
+    restoreSql.indexOf("order by timelog desc limit 1") === -1
+  ) {
+    fail("startup restore query does not load the latest non-null " + column);
+  }
+}
+if (!restoreQuery || restoreQuery.server !== "b6d92e0a600e272b" || !wiresTo(restoreInject, restoreQuery.id)) {
+  fail("startup restore query is not wired through the WeatherData connection");
+}
+if (!restore || restore.type !== "function" || restore.outputs !== 11 || !wiresTo(restoreQuery, restore.id)) {
+  fail("startup restore query is not wired to Restore Latest Gauges");
+}
+if (wiresTo(historyQuery, restore.id)) {
+  fail("gauge restore is still tied to the 4-day chart history query");
+}
+const outdoorTempGauge = widgetByTitle("Outside Temp", "ui-gauge");
+const outsideHumidityGauge = widgetByTitle("Outside Humidity", "ui-gauge");
+const indoorHumidityGauge = widgetByTitle("Indoor Humidity", "ui-gauge");
 const hallwayGauge = widgetByTitle("Hallway (Thermostat)", "ui-gauge");
 const mainGauge = widgetByTitle("Main Floor", "ui-gauge");
 const bedroomGauge = widgetByTitle("Bedroom", "ui-gauge");
@@ -840,6 +955,8 @@ const indoorUpdatedText = widgetByTitle("Indoor Updated Last", "ui-text");
 if (
   !wiresTo(restore, outdoorTempGauge.id) ||
   !wiresTo(restore, pressureGauge.id) ||
+  !wiresTo(restore, outsideHumidityGauge.id) ||
+  !wiresTo(restore, indoorHumidityGauge.id) ||
   !wiresTo(restore, hallwayGauge.id) ||
   !wiresTo(restore, mainGauge.id) ||
   !wiresTo(restore, bedroomGauge.id) ||
@@ -891,7 +1008,7 @@ const restored = runFunction(
   restoreGlobals,
   { STATION_ALTITUDE_FT: 789.3 }
 );
-if (!Array.isArray(restored) || restored.length !== 9) {
+if (!Array.isArray(restored) || restored.length !== 11) {
   fail("startup restore did not emit gauge, indoor, and outdoor widget messages");
 }
 if (!restored[0] || restored[0].payload.temperature !== 71.5) {
@@ -909,6 +1026,12 @@ if (!restored[5] || String(restored[5].payload).indexOf("39") === -1) {
 if (!restored[6] || !restored[6].payload) {
   fail("startup restore did not populate indoor last updated text");
 }
+if (!restored[9] || restored[9].payload !== 22.5) {
+  fail("startup restore did not populate the outside humidity gauge");
+}
+if (!restored[10] || restored[10].payload !== 39) {
+  fail("startup restore did not populate the indoor humidity gauge");
+}
 if (
   restoreGlobals.temperature !== 71.5 ||
   restoreGlobals.humidity !== 22.5 ||
@@ -919,6 +1042,49 @@ if (
   typeof restoreGlobals.adj_pressure !== "number"
 ) {
   fail("startup restore did not cache the latest readings in global context");
+}
+
+const coalesceGlobals = {};
+const coalesced = runFunction(
+  restore.func,
+  {
+    payload: {
+      rows: [
+        {
+          temperature: 71.5,
+          temperature_ts: 1700000120000,
+          humidity: 22.5,
+          humidity_ts: 1700000120000,
+          pressure: 1016.4,
+          pressure_ts: 1700000120000,
+          indoor_humidity: 39,
+          indoor_humidity_ts: 1700000060000,
+          indoor_temp_hallway: 69.4,
+          indoor_temp_hallway_ts: 1700000060000,
+          indoor_temp_main_floor: 69.1,
+          indoor_temp_main_floor_ts: 1700000060000,
+          indoor_temp_bedroom: 67.8,
+          indoor_temp_bedroom_ts: 1700000120000,
+        },
+      ],
+    },
+  },
+  coalesceGlobals,
+  { STATION_ALTITUDE_FT: 789.3 }
+);
+if (!coalesced || coalesced[0].payload.temperature !== 71.5 || coalesced[2].payload !== 69.4 || coalesced[9].payload !== 22.5 || coalesced[10].payload !== 39) {
+  fail("startup restore did not keep outdoor and indoor gauges from a per-column latest-value row");
+}
+
+const wiredIds = new Set(flow.map((node) => node.id));
+for (const node of flow) {
+  for (const ports of node.wires || []) {
+    for (const dest of ports) {
+      if (!wiredIds.has(dest)) {
+        fail("dangling wire from " + (node.name || node.id) + " to " + dest);
+      }
+    }
+  }
 }
 
 ok("staging weather flow is Dashboard 2.0, view-only, and wired for indoor ingest");
