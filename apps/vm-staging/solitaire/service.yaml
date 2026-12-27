@@ -1,0 +1,14 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: solitaire
+  labels:
+    app: solitaire
+spec:
+  type: ClusterIP
+  selector:
+    app: solitaire
+  ports:
+    - name: http
+      port: 8080
+      targetPort: http

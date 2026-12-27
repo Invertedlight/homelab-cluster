@@ -19,3 +19,5 @@ resources:
   - audiobookshelf
   - bluebubbles-mock
   - ecobee-homekit
+  - solitaire
+  - tower-of-hanoi

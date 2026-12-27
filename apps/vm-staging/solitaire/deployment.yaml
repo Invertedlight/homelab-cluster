@@ -1,0 +1,93 @@
+# Static PWA from Invertedlight/games (solitaire/). nginx-unprivileged
+# listens on 8080 as UID 101. GET /healthz returns 200. No volume, no Secret.
+# ghcr.io/invertedlight/solitaire is published from that private repo, so
+# the package is private until visibility is changed. Create dockerconfigjson
+# Secret ghcr-pull in this namespace before Flux applies the Deployment.
+# See README.md.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: solitaire
+  labels:
+    app: solitaire
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: solitaire
+  template:
+    metadata:
+      labels:
+        app: solitaire
+        homelab.jameshomelab.org/schedule: vm-staging
+    spec:
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      dnsConfig:
+        options:
+          - name: ndots
+            value: "2"
+      imagePullSecrets:
+        - name: ghcr-pull
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 101
+        runAsGroup: 101
+        seccompProfile:
+          type: RuntimeDefault
+      affinity:
+        nodeAffinity:
+          requiredDuringSchedulingIgnoredDuringExecution:
+            nodeSelectorTerms:
+              - matchExpressions:
+                  - key: node-role.kubernetes.io/control-plane
+                    operator: DoesNotExist
+      topologySpreadConstraints:
+        - maxSkew: 1
+          topologyKey: kubernetes.io/hostname
+          whenUnsatisfiable: DoNotSchedule
+          labelSelector:
+            matchLabels:
+              homelab.jameshomelab.org/schedule: vm-staging
+      containers:
+        - name: solitaire
+          image: ghcr.io/invertedlight/solitaire:0.1.0
+          imagePullPolicy: IfNotPresent
+          ports:
+            - name: http
+              containerPort: 8080
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          readinessProbe:
+            httpGet:
+              path: /healthz
+              port: http
+            periodSeconds: 10
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: http
+            periodSeconds: 20
+          resources:
+            requests:
+              cpu: 10m
+              memory: 32Mi
+            limits:
+              memory: 64Mi
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
+            - name: cache
+              mountPath: /var/cache/nginx
+            - name: run
+              mountPath: /var/run
+      volumes:
+        - name: tmp
+          emptyDir: {}
+        - name: cache
+          emptyDir: {}
+        - name: run
+          emptyDir: {}

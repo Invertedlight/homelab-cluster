@@ -1,0 +1,24 @@
+# Single-level staging host. No TLS block: Cloudflare terminates HTTPS on
+# tunnel vm-staging. Create the tunnel route, proxied CNAME, and James-only
+# Access application before this Ingress is merged.
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: solitaire
+  annotations:
+    dashboard.jameshomelab.org/enable: "true"
+    dashboard.jameshomelab.org/name: "Solitaire"
+    dashboard.jameshomelab.org/description: "Klondike, Spider, and FreeCell"
+spec:
+  ingressClassName: traefik
+  rules:
+    - host: solitaire-staging.jameshomelab.org
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: solitaire
+                port:
+                  number: 8080

@@ -1,0 +1,13 @@
+# Staging-only Tower of Hanoi PWA. Production apps/skynet does not list this
+# directory. Image tag is pinned here so Renovate can open a staging PR.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: tower-of-hanoi
+resources:
+  - namespace.yaml
+  - deployment.yaml
+  - service.yaml
+  - ingress.yaml
+images:
+  - name: ghcr.io/invertedlight/tower-of-hanoi
+    newTag: "0.1.0"
