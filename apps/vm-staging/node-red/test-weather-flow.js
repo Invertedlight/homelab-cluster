@@ -42,6 +42,9 @@ const required = [
   "ui-spacer",
   "http in",
   "http response",
+  "http request",
+  "mqtt in",
+  "mqtt out",
 ];
 for (const type of required) {
   if (!types.has(type)) {
@@ -126,6 +129,17 @@ const tab = flow.find((node) => node.id === "e957afae9c5319c9");
 const stationAltEnv = ((tab && tab.env) || []).find((item) => item.name === "STATION_ALTITUDE_FT");
 if (!stationAltEnv || String(stationAltEnv.value) !== "789.3" || stationAltEnv.type !== "num") {
   fail("flow env is missing the static 789.3 ft station altitude");
+}
+const weatherLatEnv = ((tab && tab.env) || []).find((item) => item.name === "WEATHER_LAT");
+const weatherLonEnv = ((tab && tab.env) || []).find((item) => item.name === "WEATHER_LON");
+if (!weatherLatEnv || String(weatherLatEnv.value) !== "29.56") {
+  fail("flow env is missing city-level WEATHER_LAT 29.56");
+}
+if (!weatherLonEnv || String(weatherLonEnv.value) !== "-98.23") {
+  fail("flow env is missing city-level WEATHER_LON -98.23");
+}
+if (/29\.5729|-98\.2417/.test(JSON.stringify(flow))) {
+  fail("staging flow contains a precise home coordinate");
 }
 if (JSON.stringify(flow).indexOf("2943.1") !== -1 || JSON.stringify(flow).indexOf("2942") !== -1) {
   fail("placeholder station altitude is still in the staging flow");
@@ -216,16 +230,23 @@ if (!insert || insert.type !== "digitaloak-postgresql-query" || insert.server !=
   fail("WeatherDataInsert is not wired to the WeatherData config node");
 }
 
+const outsideGroup = flow.find((node) => node.type === "ui-group" && node.name === "Outside Weather");
+if (!outsideGroup || outsideGroup.page !== "628ef8144d99a970" || outsideGroup.width !== 12 || outsideGroup.order !== 1) {
+  fail("Outside Weather group is missing or is not first on the Weather Data page");
+}
 const gaugesGroup = flow.find((node) => node.type === "ui-group" && node.name === "Gauges");
-if (!gaugesGroup || gaugesGroup.page !== "628ef8144d99a970" || gaugesGroup.width !== 12 || gaugesGroup.order !== 1) {
-  fail("Gauges group is missing or is not first on the Weather Data page");
+if (!gaugesGroup || gaugesGroup.page !== "628ef8144d99a970" || gaugesGroup.width !== 12 || gaugesGroup.order !== 2) {
+  fail("Gauges group is missing or is not below Outside Weather");
 }
 const outdoorGroup = flow.find((node) => node.id === "6dd2fb88d99ba040");
-if (!outdoorGroup || outdoorGroup.name !== "Weather Data" || outdoorGroup.order !== 2) {
+if (!outdoorGroup || outdoorGroup.name !== "Weather Data" || outdoorGroup.order !== 3) {
   fail("Weather Data group is missing or is not below the gauges");
 }
-if (flow.some((node) => node.type === "ui-group" && node.order < gaugesGroup.order)) {
-  fail("another dashboard group is ordered above the gauges");
+if (flow.some((node) => node.type === "ui-group" && node.order < outsideGroup.order)) {
+  fail("another dashboard group is ordered above Outside Weather");
+}
+if (!(outsideGroup.order < gaugesGroup.order && gaugesGroup.order < outdoorGroup.order)) {
+  fail("dashboard groups are not ordered Outside Weather, then Gauges, then Weather Data");
 }
 
 const gauges = flow.filter((node) => node.type === "ui-gauge");
@@ -234,7 +255,10 @@ if (gauges.length !== 5) {
 }
 for (const gauge of gauges) {
   if (gauge.group !== gaugesGroup.id) {
-    fail("gauge " + (gauge.title || gauge.id) + " is not in the top Gauges group");
+    fail("gauge " + (gauge.title || gauge.id) + " is not in the Gauges group");
+  }
+  if (gauge.height > 4) {
+    fail("gauge " + (gauge.title || gauge.id) + " is not compact enough to share the first screen");
   }
 }
 const charts = flow.filter((node) => node.type === "ui-chart");
@@ -268,6 +292,17 @@ widgetByTitle("Main Floor", "ui-gauge");
 widgetByTitle("Bedroom", "ui-gauge");
 widgetByTitle("Indoor Humidity", "ui-text");
 widgetByTitle("Indoor Updated Last", "ui-text");
+widgetByTitle("Outside Temperature", "ui-text");
+widgetByTitle("Outside Pressure", "ui-text");
+widgetByTitle("Sunrise", "ui-text");
+widgetByTitle("Sunset", "ui-text");
+widgetByTitle("Today's Forecast", "ui-text");
+for (const title of ["Outside Temperature", "Outside Pressure", "Sunrise", "Sunset", "Today's Forecast"]) {
+  const widget = widgetByTitle(title, "ui-text");
+  if (widget.group !== outsideGroup.id) {
+    fail(title + " is not in the Outside Weather group");
+  }
+}
 if (flow.some((node) => node.type === "ui-chart" && (node.label === "Indoor Temperatures" || node.label === "Indoor Humidity"))) {
   fail("separate indoor temperature or humidity charts are still present");
 }
@@ -492,7 +527,8 @@ if (
   historySql.indexOf("indoor_temp_hallway") === -1 ||
   historySql.indexOf("indoor_humidity") === -1 ||
   historySql.indexOf("temperature") === -1 ||
-  historySql.indexOf("humidity") === -1
+  historySql.indexOf("humidity") === -1 ||
+  historySql.indexOf("pressure") === -1
 ) {
   fail("history query does not load 4 days of indoor and outdoor weatherdata");
 }
@@ -635,6 +671,254 @@ if (deps["@digitaloak/node-red-contrib-digitaloak-postgresql"] !== "~0.3.2") {
 }
 if (deps["node-red-dashboard"] || deps["node-red-contrib-ui-led"]) {
   fail("deprecated dashboard packages are still listed");
+}
+
+const poll = flow.find((node) => node.name === "Poll Open-Meteo");
+const buildUrl = flow.find((node) => node.name === "Build Open-Meteo URL");
+const openMeteo = flow.find((node) => node.name === "Open-Meteo Forecast");
+const parseWeather = flow.find((node) => node.name === "Parse Open-Meteo");
+const publishWeather = flow.find((node) => node.name === "Publish Outside Weather");
+const weatherMqtt = flow.find((node) => node.name === "Outside Weather MQTT");
+const updateOutside = flow.find((node) => node.name === "Update Outside Weather");
+if (!poll || poll.type !== "inject" || poll.once !== true || String(poll.repeat) !== "1800") {
+  fail("Open-Meteo poll does not run on start and every 30 minutes");
+}
+if (!buildUrl || buildUrl.type !== "function" || !wiresTo(poll, buildUrl.id)) {
+  fail("Open-Meteo poll is not wired to the URL builder");
+}
+if (!openMeteo || openMeteo.type !== "http request" || !wiresTo(buildUrl, openMeteo.id)) {
+  fail("Open-Meteo URL builder is not wired to an HTTP request");
+}
+if (!parseWeather || parseWeather.type !== "function" || !wiresTo(openMeteo, parseWeather.id)) {
+  fail("Open-Meteo HTTP request is not wired to the parser");
+}
+if (
+  !publishWeather ||
+  publishWeather.type !== "mqtt out" ||
+  publishWeather.topic !== "weather/outside" ||
+  String(publishWeather.retain) !== "true" ||
+  publishWeather.broker !== "ed4a450b9ac5ab42" ||
+  !wiresTo(parseWeather, publishWeather.id)
+) {
+  fail("parsed outside weather is not published to retained MQTT weather/outside");
+}
+if (
+  !weatherMqtt ||
+  weatherMqtt.type !== "mqtt in" ||
+  weatherMqtt.topic !== "weather/outside" ||
+  weatherMqtt.broker !== "ed4a450b9ac5ab42"
+) {
+  fail("dashboard is not subscribed to MQTT weather/outside");
+}
+if (!updateOutside || updateOutside.outputs !== 5 || !wiresTo(weatherMqtt, updateOutside.id)) {
+  fail("Outside Weather MQTT is not wired to the dashboard updater");
+}
+for (const title of ["Outside Temperature", "Outside Pressure", "Sunrise", "Sunset", "Today's Forecast"]) {
+  if (!wiresTo(updateOutside, widgetByTitle(title, "ui-text").id)) {
+    fail("Outside Weather updater is not wired to " + title);
+  }
+}
+
+const weatherEnv = { WEATHER_LAT: 29.56, WEATHER_LON: -98.23 };
+const built = runFunction(buildUrl.func, { payload: Date.now() }, {}, weatherEnv);
+if (
+  !built ||
+  String(built.url).indexOf("https://api.open-meteo.com/v1/forecast") === -1 ||
+  String(built.url).indexOf("latitude=29.56") === -1 ||
+  String(built.url).indexOf("longitude=-98.23") === -1 ||
+  String(built.url).indexOf("temperature_unit=fahrenheit") === -1 ||
+  (String(built.url).indexOf("timezone=America/Chicago") === -1 &&
+    String(built.url).indexOf("timezone=America%2FChicago") === -1) ||
+  String(built.url).indexOf("temperature_2m") === -1 ||
+  String(built.url).indexOf("pressure_msl") === -1 ||
+  String(built.url).indexOf("sunrise") === -1 ||
+  String(built.url).indexOf("sunset") === -1 ||
+  String(built.url).indexOf("weather_code") === -1
+) {
+  fail("Open-Meteo URL is missing city coordinates, units, or requested fields");
+}
+if (/apikey|api_key|key=/i.test(built.url)) {
+  fail("Open-Meteo URL includes an API key");
+}
+
+const parsed = runFunction(
+  parseWeather.func,
+  {
+    payload: {
+      current: {
+        temperature_2m: 63.9,
+        pressure_msl: 1025.1,
+        surface_pressure: 999.4,
+        weather_code: 2,
+      },
+      daily: {
+        weather_code: [2],
+        temperature_2m_max: [71.2],
+        temperature_2m_min: [39.7],
+        precipitation_probability_max: [20],
+        sunrise: ["2026-12-27T07:26"],
+        sunset: ["2026-12-27T17:42"],
+      },
+    },
+  },
+  {},
+  weatherEnv
+);
+if (!parsed || parsed.topic !== "weather/outside" || parsed.retain !== true) {
+  fail("Open-Meteo parser did not emit a retained weather/outside MQTT payload");
+}
+const weatherPayload = typeof parsed.payload === "string" ? JSON.parse(parsed.payload) : parsed.payload;
+if (weatherPayload.temperature_f !== 63.9) {
+  fail("Open-Meteo parser did not keep current temperature in °F");
+}
+if (weatherPayload.pressure_hpa !== 1025.1 || weatherPayload.pressure_inhg !== 30.27) {
+  fail("Open-Meteo parser did not convert 1025.1 hPa to 30.27 inHg");
+}
+if (weatherPayload.sunrise !== "7:26 AM" || weatherPayload.sunset !== "5:42 PM") {
+  fail("Open-Meteo parser did not format sunrise/sunset in local 12-hour time");
+}
+if (weatherPayload.condition !== "Partly cloudy") {
+  fail("Open-Meteo parser did not map WMO weather code 2 to Partly cloudy");
+}
+if (weatherPayload.high_f !== 71.2 || weatherPayload.low_f !== 39.7 || weatherPayload.precip_probability !== 20) {
+  fail("Open-Meteo parser did not keep today's high, low, and precip chance");
+}
+if (String(weatherPayload.forecast).indexOf("Partly cloudy") === -1 || String(weatherPayload.forecast).indexOf("20%") === -1) {
+  fail("Open-Meteo parser did not build a human-readable forecast");
+}
+
+const surfaceOnly = runFunction(
+  parseWeather.func,
+  {
+    payload: {
+      current: { temperature_2m: 50, surface_pressure: 1000, weather_code: 0 },
+      daily: {
+        weather_code: [0],
+        temperature_2m_max: [55],
+        temperature_2m_min: [40],
+        precipitation_probability_max: [0],
+        sunrise: ["2026-06-21T06:05"],
+        sunset: ["2026-06-21T20:30"],
+      },
+    },
+  },
+  {},
+  weatherEnv
+);
+const surfacePayload = typeof surfaceOnly.payload === "string" ? JSON.parse(surfaceOnly.payload) : surfaceOnly.payload;
+if (surfacePayload.pressure_inhg !== 29.53 || surfacePayload.condition !== "Clear sky") {
+  fail("Open-Meteo parser did not fall back to surface_pressure or map WMO code 0");
+}
+if (surfacePayload.sunrise !== "6:05 AM" || surfacePayload.sunset !== "8:30 PM") {
+  fail("Open-Meteo parser did not format morning and evening times");
+}
+
+const outsideDisplayed = runFunction(updateOutside.func, { payload: parsed.payload }, {}, weatherEnv);
+if (!Array.isArray(outsideDisplayed) || outsideDisplayed.length !== 5) {
+  fail("Outside Weather updater did not emit the five dashboard fields");
+}
+if (String(outsideDisplayed[0].payload).indexOf("63.9") === -1 || String(outsideDisplayed[1].payload).indexOf("30.27") === -1) {
+  fail("Outside Weather dashboard text is missing temperature or pressure");
+}
+if (outsideDisplayed[2].payload !== "7:26 AM" || outsideDisplayed[3].payload !== "5:42 PM") {
+  fail("Outside Weather dashboard text is missing sunrise or sunset");
+}
+if (String(outsideDisplayed[4].payload).indexOf("Partly cloudy") === -1) {
+  fail("Outside Weather dashboard text is missing today's forecast");
+}
+
+const restore = flow.find((node) => node.name === "Restore Latest Gauges");
+if (!restore || restore.type !== "function" || restore.outputs !== 9 || !wiresTo(historyQuery, restore.id)) {
+  fail("startup weatherdata query is not wired to Restore Latest Gauges");
+}
+const outdoorTempGauge = widgetByTitle("Outdoor Temperature", "ui-gauge");
+const hallwayGauge = widgetByTitle("Hallway (Thermostat)", "ui-gauge");
+const mainGauge = widgetByTitle("Main Floor", "ui-gauge");
+const bedroomGauge = widgetByTitle("Bedroom", "ui-gauge");
+const indoorHumText = widgetByTitle("Indoor Humidity", "ui-text");
+const indoorUpdatedText = widgetByTitle("Indoor Updated Last", "ui-text");
+if (
+  !wiresTo(restore, outdoorTempGauge.id) ||
+  !wiresTo(restore, pressureGauge.id) ||
+  !wiresTo(restore, hallwayGauge.id) ||
+  !wiresTo(restore, mainGauge.id) ||
+  !wiresTo(restore, bedroomGauge.id) ||
+  !wiresTo(restore, indoorHumText.id) ||
+  !wiresTo(restore, indoorUpdatedText.id)
+) {
+  fail("startup restore is not wired to the gauges and indoor text widgets");
+}
+
+const restoreGlobals = {};
+const restored = runFunction(
+  restore.func,
+  {
+    payload: {
+      rows: [
+        {
+          timestamp: 1700000000000,
+          temperature: 70.1,
+          humidity: 21,
+          pressure: 1015.2,
+          indoor_humidity: null,
+          indoor_temp_hallway: null,
+          indoor_temp_main_floor: null,
+          indoor_temp_bedroom: null,
+        },
+        {
+          timestamp: 1700000060000,
+          temperature: null,
+          humidity: null,
+          pressure: null,
+          indoor_humidity: 39,
+          indoor_temp_hallway: 69.4,
+          indoor_temp_main_floor: 69.1,
+          indoor_temp_bedroom: null,
+        },
+        {
+          timestamp: 1700000120000,
+          temperature: 71.5,
+          humidity: 22.5,
+          pressure: 1016.4,
+          indoor_humidity: null,
+          indoor_temp_hallway: null,
+          indoor_temp_main_floor: null,
+          indoor_temp_bedroom: 67.8,
+        },
+      ],
+    },
+  },
+  restoreGlobals,
+  { STATION_ALTITUDE_FT: 789.3 }
+);
+if (!Array.isArray(restored) || restored.length !== 9) {
+  fail("startup restore did not emit gauge, indoor, and outdoor widget messages");
+}
+if (!restored[0] || restored[0].payload.temperature !== 71.5) {
+  fail("startup restore did not use the latest non-null outdoor temperature");
+}
+if (!restored[1] || typeof restored[1].payload.adj_pressure !== "number") {
+  fail("startup restore did not populate barometric pressure");
+}
+if (!restored[2] || restored[2].payload !== 69.4 || restored[3].payload !== 69.1 || restored[4].payload !== 67.8) {
+  fail("startup restore did not use the latest non-null indoor temperatures");
+}
+if (!restored[5] || String(restored[5].payload).indexOf("39") === -1) {
+  fail("startup restore did not populate indoor humidity");
+}
+if (!restored[6] || !restored[6].payload) {
+  fail("startup restore did not populate indoor last updated text");
+}
+if (
+  restoreGlobals.temperature !== 71.5 ||
+  restoreGlobals.humidity !== 22.5 ||
+  restoreGlobals.indoor_humidity !== 39 ||
+  restoreGlobals.indoor_temp_hallway !== 69.4 ||
+  restoreGlobals.indoor_temp_bedroom !== 67.8 ||
+  typeof restoreGlobals.pressure !== "number" ||
+  typeof restoreGlobals.adj_pressure !== "number"
+) {
+  fail("startup restore did not cache the latest readings in global context");
 }
 
 ok("staging weather flow is Dashboard 2.0, view-only, and wired for indoor ingest");

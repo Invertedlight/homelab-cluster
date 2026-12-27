@@ -4,11 +4,21 @@
     "type": "tab",
     "label": "Flow 1",
     "disabled": false,
-    "info": "Weather Data on /ui is public and view-only on FlowFuse Dashboard 2.0. inHg and hPa are editor injects. Dashboard controls accept input only after the admin HTTP login. Staging also accepts POST /indoor-weather (admin Basic Auth) for indoor Ecobee readings. Outdoor and indoor gauges share the top Gauges group. Temperature and humidity charts combine outdoor and indoor series. Live chart points append; the 4-day public.weatherdata history load replaces each combined chart with every series. Station altitude is the static 789.3 ft value in the STATION_ALTITUDE_FT flow env var.",
+    "info": "Weather Data on /ui is public and view-only on FlowFuse Dashboard 2.0. inHg and hPa are editor injects. Dashboard controls accept input only after the admin HTTP login. Staging also accepts POST /indoor-weather (admin Basic Auth) for indoor Ecobee readings. Outside Weather sits above the compact Gauges group. Open-Meteo is polled for city-level Cibolo coordinates from WEATHER_LAT/WEATHER_LON, parsed, and published to MQTT weather/outside with retain. The same flow subscribes to that topic for the dashboard. Temperature and humidity charts combine outdoor and indoor series. Live chart points append; the 4-day public.weatherdata history load replaces each combined chart with every series and restores the latest non-null gauge, indoor humidity, and last-updated values after a restart. Station altitude is the static 789.3 ft value in the STATION_ALTITUDE_FT flow env var.",
     "env": [
       {
         "name": "STATION_ALTITUDE_FT",
         "value": "789.3",
+        "type": "num"
+      },
+      {
+        "name": "WEATHER_LAT",
+        "value": "29.56",
+        "type": "num"
+      },
+      {
+        "name": "WEATHER_LON",
+        "value": "-98.23",
         "type": "num"
       }
     ]
@@ -139,7 +149,7 @@
     "page": "628ef8144d99a970",
     "width": 12,
     "height": 1,
-    "order": 2,
+    "order": 3,
     "showTitle": true,
     "className": "",
     "visible": true,
@@ -153,7 +163,7 @@
     "page": "628ef8144d99a970",
     "width": 12,
     "height": 1,
-    "order": 1,
+    "order": 2,
     "showTitle": true,
     "className": "",
     "visible": true,
@@ -568,7 +578,7 @@
     "group": "a7c1e4b90d2f3856",
     "order": 2,
     "width": 6,
-    "height": 6,
+    "height": 3,
     "gtype": "gauge-34",
     "gstyle": "needle",
     "title": "Barometric Pressure",
@@ -597,9 +607,9 @@
     ],
     "min": 20,
     "max": 40,
-    "sizeThickness": 16,
-    "sizeGap": 4,
-    "sizeKeyThickness": 8,
+    "sizeThickness": 10,
+    "sizeGap": 2,
+    "sizeKeyThickness": 6,
     "styleRounded": true,
     "styleGlow": false,
     "className": "",
@@ -997,7 +1007,7 @@
     "props": [
       {
         "p": "query",
-        "v": "select extract(epoch from timelog) * 1000 as timestamp, temperature, humidity, indoor_humidity, indoor_temp_hallway, indoor_temp_main_floor, indoor_temp_bedroom from public.weatherdata where timelog >= now() - interval '4 days' order by timelog asc",
+        "v": "select extract(epoch from timelog) * 1000 as timestamp, temperature, humidity, pressure, indoor_humidity, indoor_temp_hallway, indoor_temp_main_floor, indoor_temp_bedroom from public.weatherdata where timelog >= now() - interval '4 days' order by timelog asc",
         "vt": "str"
       },
       {
@@ -1068,7 +1078,8 @@
     "wires": [
       [
         "b8d2f5c01e3a4967",
-        "09767e7740f6e227"
+        "09767e7740f6e227",
+        "c7a91e4b20d5386f"
       ]
     ]
   },
@@ -1256,7 +1267,7 @@
     "group": "a7c1e4b90d2f3856",
     "order": 1,
     "width": 6,
-    "height": 6,
+    "height": 3,
     "gtype": "gauge-34",
     "gstyle": "needle",
     "title": "Outdoor Temperature",
@@ -1285,9 +1296,9 @@
     ],
     "min": -10,
     "max": 110,
-    "sizeThickness": 16,
-    "sizeGap": 4,
-    "sizeKeyThickness": 8,
+    "sizeThickness": 10,
+    "sizeGap": 2,
+    "sizeKeyThickness": 6,
     "styleRounded": true,
     "styleGlow": false,
     "className": "",
@@ -1541,7 +1552,7 @@
     "width": 0,
     "height": 0,
     "head": "",
-    "format": ".weather-status {\n  display: flex;\n  align-items: center;\n  gap: 8px;\n  min-height: 32px;\n}\n.weather-led {\n  display: inline-block;\n  width: 15px;\n  height: 15px;\n  border-radius: 50%;\n  background: #666666;\n}\n.weather-led.on { background: #008000; }\n.weather-led.off { background: #ff0000; }\n.weather-status-label {\n  color: #eeeeee;\n  font-size: 1.1em;\n}\n.nrdb-ui-text .nrdb-ui-text-value {\n  color: #eeeeee;\n}\n",
+    "format": ".weather-status {\n  display: flex;\n  align-items: center;\n  gap: 8px;\n  min-height: 32px;\n}\n.weather-led {\n  display: inline-block;\n  width: 15px;\n  height: 15px;\n  border-radius: 50%;\n  background: #666666;\n}\n.weather-led.on { background: #008000; }\n.weather-led.off { background: #ff0000; }\n.weather-status-label {\n  color: #eeeeee;\n  font-size: 1.1em;\n}\n.nrdb-ui-text .nrdb-ui-text-value {\n  color: #eeeeee;\n}\n.nrdb-ui-group { margin-bottom: 4px; }\n",
     "storeOutMessages": true,
     "passthru": true,
     "resendOnRefresh": true,
@@ -1726,7 +1737,7 @@
     "group": "a7c1e4b90d2f3856",
     "order": 3,
     "width": 4,
-    "height": 6,
+    "height": 3,
     "gtype": "gauge-34",
     "gstyle": "needle",
     "title": "Hallway (Thermostat)",
@@ -1755,9 +1766,9 @@
     ],
     "min": -10,
     "max": 110,
-    "sizeThickness": 16,
-    "sizeGap": 4,
-    "sizeKeyThickness": 8,
+    "sizeThickness": 10,
+    "sizeGap": 2,
+    "sizeKeyThickness": 6,
     "styleRounded": true,
     "styleGlow": false,
     "className": "",
@@ -1777,7 +1788,7 @@
     "group": "a7c1e4b90d2f3856",
     "order": 4,
     "width": 4,
-    "height": 6,
+    "height": 3,
     "gtype": "gauge-34",
     "gstyle": "needle",
     "title": "Main Floor",
@@ -1806,9 +1817,9 @@
     ],
     "min": -10,
     "max": 110,
-    "sizeThickness": 16,
-    "sizeGap": 4,
-    "sizeKeyThickness": 8,
+    "sizeThickness": 10,
+    "sizeGap": 2,
+    "sizeKeyThickness": 6,
     "styleRounded": true,
     "styleGlow": false,
     "className": "",
@@ -1828,7 +1839,7 @@
     "group": "a7c1e4b90d2f3856",
     "order": 5,
     "width": 4,
-    "height": 6,
+    "height": 3,
     "gtype": "gauge-34",
     "gstyle": "needle",
     "title": "Bedroom",
@@ -1857,9 +1868,9 @@
     ],
     "min": -10,
     "max": 110,
-    "sizeThickness": 16,
-    "sizeGap": 4,
-    "sizeKeyThickness": 8,
+    "sizeThickness": 10,
+    "sizeGap": 2,
+    "sizeKeyThickness": 6,
     "styleRounded": true,
     "styleGlow": false,
     "className": "",
@@ -1928,6 +1939,334 @@
     "wires": [
       [
         "90ba46d7d4d368e5"
+      ]
+    ]
+  },
+  {
+    "id": "c8f1a4d70e2b3956",
+    "type": "ui-group",
+    "name": "Outside Weather",
+    "page": "628ef8144d99a970",
+    "width": 12,
+    "height": 1,
+    "order": 1,
+    "showTitle": true,
+    "className": "",
+    "visible": true,
+    "disabled": false,
+    "groupType": "default"
+  },
+  {
+    "id": "d9e2b5c81f3a4067",
+    "type": "inject",
+    "z": "e957afae9c5319c9",
+    "name": "Poll Open-Meteo",
+    "props": [
+      {
+        "p": "payload"
+      },
+      {
+        "p": "topic",
+        "vt": "str"
+      }
+    ],
+    "repeat": "1800",
+    "crontab": "",
+    "once": true,
+    "onceDelay": 1,
+    "topic": "weather/outside",
+    "payload": "",
+    "payloadType": "date",
+    "x": 150,
+    "y": 1560,
+    "wires": [
+      [
+        "e0f3c6d92a4b5178"
+      ]
+    ]
+  },
+  {
+    "id": "e0f3c6d92a4b5178",
+    "type": "function",
+    "z": "e957afae9c5319c9",
+    "name": "Build Open-Meteo URL",
+    "func": "function envNum(name, fallback) {\n    var value = env.get(name);\n    var n = (typeof value === \"number\") ? value : parseFloat(value);\n    return Number.isFinite(n) ? n : fallback;\n}\nvar lat = envNum(\"WEATHER_LAT\", 29.56);\nvar lon = envNum(\"WEATHER_LON\", -98.23);\nmsg.method = \"GET\";\nmsg.url = \"https://api.open-meteo.com/v1/forecast?latitude=\" + lat + \"&longitude=\" + lon\n    + \"&current=temperature_2m,pressure_msl,surface_pressure,weather_code\"\n    + \"&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,sunrise,sunset\"\n    + \"&temperature_unit=fahrenheit&timezone=America%2FChicago&forecast_days=1\";\nreturn msg;",
+    "outputs": 1,
+    "noerr": 0,
+    "initialize": "",
+    "finalize": "",
+    "libs": [],
+    "x": 390,
+    "y": 1560,
+    "wires": [
+      [
+        "f1a4d7e03b5c6289"
+      ]
+    ]
+  },
+  {
+    "id": "f1a4d7e03b5c6289",
+    "type": "http request",
+    "z": "e957afae9c5319c9",
+    "name": "Open-Meteo Forecast",
+    "method": "use",
+    "ret": "obj",
+    "paytoqs": "ignore",
+    "url": "",
+    "tls": "",
+    "persist": false,
+    "proxy": "",
+    "insecureHTTPParser": false,
+    "authType": "",
+    "senderr": false,
+    "headers": [],
+    "x": 640,
+    "y": 1560,
+    "wires": [
+      [
+        "a2b5e8f14c6d7390"
+      ]
+    ]
+  },
+  {
+    "id": "a2b5e8f14c6d7390",
+    "type": "function",
+    "z": "e957afae9c5319c9",
+    "name": "Parse Open-Meteo",
+    "func": "function finite(value) {\n    if (value === null || value === undefined || value === \"\") {\n        return null;\n    }\n    var n = typeof value === \"number\" ? value : parseFloat(value);\n    return Number.isFinite(n) ? n : null;\n}\nfunction first(list) {\n    return Array.isArray(list) && list.length ? list[0] : null;\n}\nfunction formatClock(iso) {\n    var match = String(iso || \"\").match(/T(\\d{2}):(\\d{2})/);\n    if (!match) {\n        return null;\n    }\n    var hour = parseInt(match[1], 10);\n    var minute = match[2];\n    var suffix = hour >= 12 ? \"PM\" : \"AM\";\n    var hour12 = hour % 12;\n    if (hour12 === 0) {\n        hour12 = 12;\n    }\n    return hour12 + \":\" + minute + \" \" + suffix;\n}\nfunction weatherCondition(code) {\n    var n = finite(code);\n    if (n === null) {\n        return \"Unknown\";\n    }\n    var map = {\n        0: \"Clear sky\",\n        1: \"Mainly clear\",\n        2: \"Partly cloudy\",\n        3: \"Overcast\",\n        45: \"Fog\",\n        48: \"Depositing rime fog\",\n        51: \"Light drizzle\",\n        53: \"Drizzle\",\n        55: \"Dense drizzle\",\n        56: \"Light freezing drizzle\",\n        57: \"Freezing drizzle\",\n        61: \"Slight rain\",\n        63: \"Rain\",\n        65: \"Heavy rain\",\n        66: \"Light freezing rain\",\n        67: \"Freezing rain\",\n        71: \"Slight snow\",\n        73: \"Snow\",\n        75: \"Heavy snow\",\n        77: \"Snow grains\",\n        80: \"Slight rain showers\",\n        81: \"Rain showers\",\n        82: \"Violent rain showers\",\n        85: \"Slight snow showers\",\n        86: \"Heavy snow showers\",\n        95: \"Thunderstorm\",\n        96: \"Thunderstorm with hail\",\n        99: \"Thunderstorm with heavy hail\"\n    };\n    return map[n] || (\"Weather code \" + n);\n}\n\nif (msg.statusCode && msg.statusCode >= 400) {\n    node.warn(\"Open-Meteo request failed with HTTP \" + msg.statusCode);\n    return null;\n}\nvar body = msg.payload;\nif (typeof body === \"string\") {\n    try {\n        body = JSON.parse(body);\n    } catch (err) {\n        node.warn(\"Open-Meteo payload is not JSON\");\n        return null;\n    }\n}\nif (!body || typeof body !== \"object\" || body.error) {\n    node.warn(\"Open-Meteo payload is missing forecast data\");\n    return null;\n}\n\nvar current = body.current || {};\nvar daily = body.daily || {};\nvar temperature = finite(current.temperature_2m);\nvar pressureHpa = finite(current.pressure_msl);\nif (pressureHpa === null) {\n    pressureHpa = finite(current.surface_pressure);\n}\nvar pressureInhg = pressureHpa === null ? null : parseFloat((pressureHpa * 0.029529983).toFixed(2));\nvar weatherCode = finite(current.weather_code);\nif (weatherCode === null) {\n    weatherCode = finite(first(daily.weather_code));\n}\nvar high = finite(first(daily.temperature_2m_max));\nvar low = finite(first(daily.temperature_2m_min));\nvar precip = finite(first(daily.precipitation_probability_max));\nvar sunrise = formatClock(first(daily.sunrise));\nvar sunset = formatClock(first(daily.sunset));\nvar condition = weatherCondition(weatherCode);\nvar forecast = condition;\nif (high !== null || low !== null) {\n    forecast += \" · High \" + (high === null ? \"—\" : high.toFixed(1)) + \"°F / Low \" + (low === null ? \"—\" : low.toFixed(1)) + \"°F\";\n}\nif (precip !== null) {\n    forecast += \" · Precip \" + Math.round(precip) + \"%\";\n}\n\nvar weather = {\n    temperature_f: temperature,\n    pressure_hpa: pressureHpa,\n    pressure_inhg: pressureInhg,\n    sunrise: sunrise,\n    sunset: sunset,\n    condition: condition,\n    high_f: high,\n    low_f: low,\n    precip_probability: precip,\n    weather_code: weatherCode,\n    forecast: forecast,\n    updated: new Date().toLocaleString()\n};\nmsg.topic = \"weather/outside\";\nmsg.payload = JSON.stringify(weather);\nmsg.retain = true;\nmsg.qos = 1;\nreturn msg;",
+    "outputs": 1,
+    "noerr": 0,
+    "initialize": "",
+    "finalize": "",
+    "libs": [],
+    "x": 880,
+    "y": 1560,
+    "wires": [
+      [
+        "b3c6f9025d7e84a1"
+      ]
+    ]
+  },
+  {
+    "id": "b3c6f9025d7e84a1",
+    "type": "mqtt out",
+    "z": "e957afae9c5319c9",
+    "name": "Publish Outside Weather",
+    "topic": "weather/outside",
+    "qos": "1",
+    "retain": "true",
+    "respTopic": "",
+    "contentType": "application/json",
+    "userProps": "",
+    "correl": "",
+    "expiry": "",
+    "broker": "ed4a450b9ac5ab42",
+    "x": 1140,
+    "y": 1560,
+    "wires": []
+  },
+  {
+    "id": "c4d70a136e8f95b2",
+    "type": "mqtt in",
+    "z": "e957afae9c5319c9",
+    "name": "Outside Weather MQTT",
+    "topic": "weather/outside",
+    "qos": "1",
+    "datatype": "auto-detect",
+    "broker": "ed4a450b9ac5ab42",
+    "nl": false,
+    "rap": true,
+    "rh": 0,
+    "inputs": 0,
+    "x": 160,
+    "y": 1640,
+    "wires": [
+      [
+        "e6f92c3580a1b7d4"
+      ]
+    ]
+  },
+  {
+    "id": "e6f92c3580a1b7d4",
+    "type": "function",
+    "z": "e957afae9c5319c9",
+    "name": "Update Outside Weather",
+    "func": "function asObject(payload) {\n    if (typeof payload === \"string\") {\n        try {\n            payload = JSON.parse(payload);\n        } catch (err) {\n            return null;\n        }\n    }\n    return payload && typeof payload === \"object\" ? payload : null;\n}\nfunction textMsg(value) {\n    var out = RED.util.cloneMessage(msg);\n    out.payload = (value === null || value === undefined || value === \"\") ? \"—\" : String(value);\n    return out;\n}\nfunction numberText(value, suffix, digits) {\n    var n = typeof value === \"number\" ? value : parseFloat(value);\n    if (!Number.isFinite(n)) {\n        return textMsg(null);\n    }\n    return textMsg(n.toFixed(digits) + suffix);\n}\n\nvar weather = asObject(msg.payload);\nif (!weather) {\n    return null;\n}\nvar forecast = weather.forecast;\nif (!forecast) {\n    forecast = weather.condition || \"—\";\n    if (weather.high_f != null || weather.low_f != null) {\n        forecast += \" · High \" + (weather.high_f == null ? \"—\" : Number(weather.high_f).toFixed(1)) + \"°F / Low \" + (weather.low_f == null ? \"—\" : Number(weather.low_f).toFixed(1)) + \"°F\";\n    }\n    if (weather.precip_probability != null) {\n        forecast += \" · Precip \" + Math.round(weather.precip_probability) + \"%\";\n    }\n}\nvar pressureText = \"—\";\nif (weather.pressure_inhg != null && Number.isFinite(Number(weather.pressure_inhg))) {\n    pressureText = Number(weather.pressure_inhg).toFixed(2) + \" inHg\";\n    if (weather.pressure_hpa != null && Number.isFinite(Number(weather.pressure_hpa))) {\n        pressureText += \" / \" + Number(weather.pressure_hpa).toFixed(1) + \" hPa\";\n    }\n}\nreturn [\n    numberText(weather.temperature_f, \" °F\", 1),\n    textMsg(pressureText),\n    textMsg(weather.sunrise),\n    textMsg(weather.sunset),\n    textMsg(forecast)\n];",
+    "outputs": 5,
+    "noerr": 0,
+    "initialize": "",
+    "finalize": "",
+    "libs": [],
+    "x": 430,
+    "y": 1640,
+    "wires": [
+      [
+        "f70a3d4691b2c8e5"
+      ],
+      [
+        "081b4e57a2c3d9f6"
+      ],
+      [
+        "192c5f68b3d4e0a7"
+      ],
+      [
+        "2a3d6079c4e5f1b8"
+      ],
+      [
+        "3b4e7180d5f602c9"
+      ]
+    ]
+  },
+  {
+    "id": "f70a3d4691b2c8e5",
+    "type": "ui-text",
+    "z": "e957afae9c5319c9",
+    "group": "c8f1a4d70e2b3956",
+    "order": 1,
+    "width": 3,
+    "height": 2,
+    "name": "",
+    "label": "Outside Temperature",
+    "layout": "row-center",
+    "style": true,
+    "font": "",
+    "fontSize": 22,
+    "color": "#eeeeee",
+    "className": "",
+    "x": 720,
+    "y": 1640,
+    "wires": [],
+    "value": "payload",
+    "valueType": "msg"
+  },
+  {
+    "id": "081b4e57a2c3d9f6",
+    "type": "ui-text",
+    "z": "e957afae9c5319c9",
+    "group": "c8f1a4d70e2b3956",
+    "order": 2,
+    "width": 3,
+    "height": 2,
+    "name": "",
+    "label": "Outside Pressure",
+    "layout": "row-center",
+    "style": true,
+    "font": "",
+    "fontSize": 18,
+    "color": "#eeeeee",
+    "className": "",
+    "x": 720,
+    "y": 1680,
+    "wires": [],
+    "value": "payload",
+    "valueType": "msg"
+  },
+  {
+    "id": "192c5f68b3d4e0a7",
+    "type": "ui-text",
+    "z": "e957afae9c5319c9",
+    "group": "c8f1a4d70e2b3956",
+    "order": 3,
+    "width": 3,
+    "height": 2,
+    "name": "",
+    "label": "Sunrise",
+    "layout": "row-center",
+    "style": true,
+    "font": "",
+    "fontSize": 22,
+    "color": "#eeeeee",
+    "className": "",
+    "x": 720,
+    "y": 1720,
+    "wires": [],
+    "value": "payload",
+    "valueType": "msg"
+  },
+  {
+    "id": "2a3d6079c4e5f1b8",
+    "type": "ui-text",
+    "z": "e957afae9c5319c9",
+    "group": "c8f1a4d70e2b3956",
+    "order": 4,
+    "width": 3,
+    "height": 2,
+    "name": "",
+    "label": "Sunset",
+    "layout": "row-center",
+    "style": true,
+    "font": "",
+    "fontSize": 22,
+    "color": "#eeeeee",
+    "className": "",
+    "x": 720,
+    "y": 1760,
+    "wires": [],
+    "value": "payload",
+    "valueType": "msg"
+  },
+  {
+    "id": "3b4e7180d5f602c9",
+    "type": "ui-text",
+    "z": "e957afae9c5319c9",
+    "group": "c8f1a4d70e2b3956",
+    "order": 5,
+    "width": 12,
+    "height": 2,
+    "name": "",
+    "label": "Today's Forecast",
+    "layout": "row-center",
+    "style": true,
+    "font": "",
+    "fontSize": 18,
+    "color": "#eeeeee",
+    "className": "",
+    "x": 740,
+    "y": 1800,
+    "wires": [],
+    "value": "payload",
+    "valueType": "msg"
+  },
+  {
+    "id": "c7a91e4b20d5386f",
+    "type": "function",
+    "z": "e957afae9c5319c9",
+    "name": "Restore Latest Gauges",
+    "func": "function stationAltitudeFt() {\n    var value = env.get(\"STATION_ALTITUDE_FT\");\n    var n = (typeof value === \"number\") ? value : parseFloat(value);\n    return Number.isFinite(n) ? n : 789.3;\n}\nfunction finite(value) {\n    if (value === null || value === undefined || value === \"\") {\n        return null;\n    }\n    var n = typeof value === \"number\" ? value : parseFloat(value);\n    return Number.isFinite(n) ? n : null;\n}\nfunction timestampMs(row) {\n    if (row.timestamp !== null && row.timestamp !== undefined && row.timestamp !== \"\") {\n        var n = Number(row.timestamp);\n        if (Number.isFinite(n)) {\n            return n < 1e12 ? n * 1000 : n;\n        }\n    }\n    if (row.timelog) {\n        var parsed = new Date(row.timelog).getTime();\n        if (Number.isFinite(parsed)) {\n            return parsed;\n        }\n    }\n    return null;\n}\nfunction latest(rows, key) {\n    for (var i = rows.length - 1; i >= 0; i--) {\n        var value = finite((rows[i] || {})[key]);\n        if (value !== null) {\n            return { value: value, timestamp: timestampMs(rows[i] || {}) };\n        }\n    }\n    return null;\n}\nfunction clone() {\n    return RED.util.cloneMessage(msg);\n}\nfunction gaugeTemp(value) {\n    var out = clone();\n    out.payload = { temperature: value };\n    out.ui_update = { min: -10, max: 110, units: \"°F\", suffix: \"°F\" };\n    return out;\n}\nfunction indoorGauge(value) {\n    var out = clone();\n    out.payload = value;\n    out.ui_update = { min: -10, max: 110, units: \"°F\", suffix: \"°F\" };\n    return out;\n}\n\nvar rows = [];\nif (msg.payload && Array.isArray(msg.payload.rows)) {\n    rows = msg.payload.rows;\n} else if (Array.isArray(msg.payload)) {\n    rows = msg.payload;\n}\n\nvar outdoorTemp = latest(rows, \"temperature\");\nvar outdoorHum = latest(rows, \"humidity\");\nvar outdoorPressure = latest(rows, \"pressure\");\nvar indoorHum = latest(rows, \"indoor_humidity\");\nvar hallway = latest(rows, \"indoor_temp_hallway\");\nvar mainFloor = latest(rows, \"indoor_temp_main_floor\");\nvar bedroom = latest(rows, \"indoor_temp_bedroom\");\n\nvar altitude = stationAltitudeFt();\nglobal.set(\"alt\", altitude);\n\nif (outdoorTemp) {\n    global.set(\"temperature\", parseFloat(outdoorTemp.value.toFixed(1)));\n}\nif (outdoorHum) {\n    global.set(\"humidity\", parseFloat(outdoorHum.value.toFixed(2)));\n}\nif (indoorHum) {\n    global.set(\"indoor_humidity\", indoorHum.value);\n}\nif (hallway) {\n    global.set(\"indoor_temp_hallway\", hallway.value);\n}\nif (mainFloor) {\n    global.set(\"indoor_temp_main_floor\", mainFloor.value);\n}\nif (bedroom) {\n    global.set(\"indoor_temp_bedroom\", bedroom.value);\n}\n\nvar pressureMsg = null;\nif (outdoorPressure) {\n    var hpa = outdoorPressure.value;\n    var inHG_to_hPa = 33.8638866667;\n    var hPA_to_inHG = 0.02952998307;\n    var inHG_delta = altitude / 50 * 0.06;\n    var hPa_delta = inHG_delta * inHG_to_hPa;\n    var adj_hpa = hpa + hPa_delta;\n    var unit_text = \"inHg\";\n    var control = { min: 25, max: 35 };\n    var pressure = hpa;\n    var adj_pressure = adj_hpa;\n    if (global.get(\"Toggle_units\") == true) {\n        unit_text = \"hPa\";\n        control = { min: 800, max: 1200 };\n    } else {\n        pressure = hpa * hPA_to_inHG;\n        adj_pressure = adj_hpa * hPA_to_inHG;\n    }\n    global.set(\"pressure\", parseFloat(pressure.toFixed(2)));\n    global.set(\"adj_pressure\", parseFloat(adj_pressure.toFixed(2)));\n    global.set(\"ui_control\", control);\n    pressureMsg = clone();\n    pressureMsg.payload = {\n        pressure: global.get(\"pressure\"),\n        adj_pressure: global.get(\"adj_pressure\"),\n        temperature: global.get(\"temperature\"),\n        humidity: global.get(\"humidity\"),\n        unit_text: unit_text\n    };\n    pressureMsg.ui_control = control;\n    pressureMsg.ui_update = {\n        min: control.min,\n        max: control.max,\n        label: \"Barometric Pressure \" + pressureMsg.payload.pressure + \" \" + unit_text,\n        units: \"(Normalized to Sea Level) \" + unit_text\n    };\n}\n\nvar indoorUpdated = null;\nvar indoorStamp = null;\n[indoorHum, hallway, mainFloor, bedroom].forEach(function (item) {\n    if (item && item.timestamp && (indoorStamp === null || item.timestamp > indoorStamp)) {\n        indoorStamp = item.timestamp;\n    }\n});\nif (indoorStamp) {\n    indoorUpdated = new Date(indoorStamp).toLocaleString();\n    global.set(\"indoor_updated\", indoorUpdated);\n}\n\nvar outdoorUpdated = null;\nvar outdoorStamp = null;\n[outdoorTemp, outdoorHum, outdoorPressure].forEach(function (item) {\n    if (item && item.timestamp && (outdoorStamp === null || item.timestamp > outdoorStamp)) {\n        outdoorStamp = item.timestamp;\n    }\n});\nif (outdoorStamp) {\n    outdoorUpdated = new Date(outdoorStamp).toLocaleString();\n}\n\nvar outdoorHumMsg = null;\nif (outdoorHum) {\n    outdoorHumMsg = clone();\n    outdoorHumMsg.payload = { humidity: outdoorHum.value };\n}\nvar indoorHumMsg = null;\nif (indoorHum) {\n    indoorHumMsg = clone();\n    indoorHumMsg.payload = String(indoorHum.value) + \" %\";\n}\nvar indoorUpdatedMsg = null;\nif (indoorUpdated) {\n    indoorUpdatedMsg = clone();\n    indoorUpdatedMsg.payload = indoorUpdated;\n}\nvar outdoorUpdatedMsg = null;\nif (outdoorUpdated) {\n    outdoorUpdatedMsg = clone();\n    outdoorUpdatedMsg.payload = outdoorUpdated;\n}\n\nreturn [\n    outdoorTemp ? gaugeTemp(global.get(\"temperature\")) : null,\n    pressureMsg,\n    hallway ? indoorGauge(hallway.value) : null,\n    mainFloor ? indoorGauge(mainFloor.value) : null,\n    bedroom ? indoorGauge(bedroom.value) : null,\n    indoorHumMsg,\n    indoorUpdatedMsg,\n    outdoorHumMsg,\n    outdoorUpdatedMsg\n];",
+    "outputs": 9,
+    "noerr": 0,
+    "initialize": "",
+    "finalize": "",
+    "libs": [],
+    "x": 860,
+    "y": 1220,
+    "wires": [
+      [
+        "4156c212eb25e8c4"
+      ],
+      [
+        "cbb4ba7e0f920e45"
+      ],
+      [
+        "f7306d7094182cea"
+      ],
+      [
+        "08417e81a5293dfb"
+      ],
+      [
+        "19528f92b6304e0c"
+      ],
+      [
+        "e6295c6f83071bd9"
+      ],
+      [
+        "2a6390a3c7415f1d"
+      ],
+      [
+        "9217f241bcbdca5a"
+      ],
+      [
+        "41ac8a0831d2dbc0"
       ]
     ]
   }
