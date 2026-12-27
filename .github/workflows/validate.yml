@@ -35,6 +35,12 @@ jobs:
         with:
           persist-credentials: false
 
+      - name: Restore kubeconform schema cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/kubeconform-schemas
+          key: kubeconform-schemas-${{ runner.os }}-kubeconform-0.8.0-k8s-1.36.3-crds-49729e49e8f062933e3716a26540d41b0cd0856c-v2
+
       - name: Install pinned tools
         run: |
           set -euo pipefail
@@ -80,6 +86,10 @@ jobs:
           "${tmp}/venv/bin/python" -m yamllint --version
 
       - name: Validate manifests offline
+        env:
+          # runner.temp is available in step env, not in jobs.<job_id>.env.
+          # This path matches the actions/cache restore above.
+          KUBECONFORM_CACHE: ${{ runner.temp }}/kubeconform-schemas
         run: python3 .github/scripts/validate-offline.py
 
   ansible-offline:

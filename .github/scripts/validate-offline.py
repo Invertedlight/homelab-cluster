@@ -15,12 +15,25 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import time
+import urllib.error
+import urllib.request
 from pathlib import Path
 
 import yaml
 
 # k3s v1.36.3+k3s1. kubernetes-json-schema publishes this patch.
 KUBERNETES_VERSION = "1.36.3"
+# kubeconform retries each schema GET three times, then reports
+# "giving up after 3 attempt(s)". A later kubeconform invocation can
+# reuse schemas already written to -cache, so retry the whole command
+# when the failure is a download error rather than an invalid manifest.
+KUBECONFORM_DOWNLOAD_ATTEMPTS = 5
+KUBECONFORM_DOWNLOAD_BACKOFF_SECONDS = (2, 4, 8, 16)
+SCHEMA_DOWNLOAD_ATTEMPTS = 5
+SCHEMA_DOWNLOAD_BACKOFF_SECONDS = (2, 4, 8, 16)
+KUBERNETES_JSON_SCHEMA_GIT = "https://github.com/yannh/kubernetes-json-schema.git"
+DOWNLOAD_USER_AGENT = "homelab-cluster-offline-validation"
 # datreeio/CRDs-catalog commit that carries Flux CRDs v2.10.0, matching
 # clusters/skynet/flux-system/gotk-components.yaml.
 CRDS_CATALOG_SHA = "49729e49e8f062933e3716a26540d41b0cd0856c"
@@ -722,37 +735,280 @@ def kustomize_build(directory: Path) -> str:
     return completed.stdout
 
 
+def kubeconform_cache_dir() -> Path:
+    """Persistent kubeconform schema cache.
+
+    CI sets KUBECONFORM_CACHE to a directory restored by actions/cache.
+    Local runs use the user cache and need no extra setup. The directory
+    holds a local kubernetes-json-schema registry, a local CRD catalog,
+    and kubeconform's hashed HTTP cache for any remaining remote lookup.
+    """
+    override = os.environ.get("KUBECONFORM_CACHE", "").strip()
+    if override:
+        path = Path(override).expanduser()
+    else:
+        xdg = os.environ.get("XDG_CACHE_HOME", "").strip()
+        base = Path(xdg).expanduser() if xdg else Path.home() / ".cache"
+        path = base / "homelab-cluster" / "kubeconform"
+    path.mkdir(parents=True, exist_ok=True)
+    (path / "hashed").mkdir(parents=True, exist_ok=True)
+    (path / "crds-catalog").mkdir(parents=True, exist_ok=True)
+    return path
+
+
+def kubernetes_schema_dirname() -> str:
+    return f"v{KUBERNETES_VERSION}-standalone-strict"
+
+
+def kubernetes_schema_root(cache: Path) -> Path:
+    return cache / "kubernetes-json-schema"
+
+
+def kubernetes_schema_dir(cache: Path) -> Path:
+    return kubernetes_schema_root(cache) / kubernetes_schema_dirname()
+
+
+def crd_catalog_root(cache: Path) -> Path:
+    return cache / "crds-catalog"
+
+
+def hashed_cache_dir(cache: Path) -> Path:
+    return cache / "hashed"
+
+
+def local_crd_schema_location(cache: Path) -> str:
+    return (
+        str(crd_catalog_root(cache))
+        + "/{{.Group}}/{{.ResourceKind}}_{{.ResourceAPIVersion}}.json"
+    )
+
+
+def kubeconform_schema_locations(cache: Path) -> list[str]:
+    """Local registries first. kubeconform stops on a download error, so a
+    remote 404-probe must not run before a cached local file can satisfy
+    the lookup.
+    """
+    locations: list[str] = []
+    if kubernetes_schema_dir(cache).is_dir():
+        locations.append(str(kubernetes_schema_root(cache)))
+    locations.append(local_crd_schema_location(cache))
+    locations.append("default")
+    locations.append(CRDS_CATALOG_URL)
+    return locations
+
+
+def retry_delay(attempt: int, delays: tuple[int, ...]) -> int:
+    return delays[min(attempt - 1, len(delays) - 1)]
+
+
+def download_file(url: str, dest: Path) -> str:
+    """Download url to dest. Returns 'ok', 'missing', or 'error'."""
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    if dest.is_file() and dest.stat().st_size > 0:
+        return "ok"
+    last_error: Exception | None = None
+    for attempt in range(1, SCHEMA_DOWNLOAD_ATTEMPTS + 1):
+        tmp = dest.with_name(dest.name + ".tmp")
+        try:
+            request = urllib.request.Request(url, headers={"User-Agent": DOWNLOAD_USER_AGENT})
+            with urllib.request.urlopen(request, timeout=30) as response:
+                tmp.write_bytes(response.read())
+            tmp.replace(dest)
+            return "ok"
+        except urllib.error.HTTPError as exc:
+            tmp.unlink(missing_ok=True)
+            if exc.code == 404:
+                return "missing"
+            last_error = exc
+        except (urllib.error.URLError, TimeoutError, OSError) as exc:
+            tmp.unlink(missing_ok=True)
+            last_error = exc
+        if attempt < SCHEMA_DOWNLOAD_ATTEMPTS:
+            delay = retry_delay(attempt, SCHEMA_DOWNLOAD_BACKOFF_SECONDS)
+            eprint(f"download failed for {url}; retrying in {delay}s (attempt {attempt + 1}/{SCHEMA_DOWNLOAD_ATTEMPTS})")
+            time.sleep(delay)
+    eprint(f"failed downloading {url}: {last_error}")
+    return "error"
+
+
+def ensure_kubernetes_schemas(cache: Path) -> None:
+    """Populate a local kubernetes-json-schema registry for this version.
+
+    kubeconform's default registry answers CRD lookups with HTTP 404, and a
+    failed download of that 404 probe aborts schema search. A local copy
+    lets later runs validate without talking to raw.githubusercontent.com.
+    """
+    version_dir = kubernetes_schema_dir(cache)
+    if version_dir.is_dir() and any(version_dir.glob("*.json")):
+        return
+    if shutil.which("git") is None:
+        eprint("git is not on PATH; kubeconform will download Kubernetes schemas over HTTP")
+        return
+
+    last_error = "git clone failed"
+    for attempt in range(1, SCHEMA_DOWNLOAD_ATTEMPTS + 1):
+        staging = Path(tempfile.mkdtemp(prefix="kjs-", dir=cache))
+        clone = staging / "kubernetes-json-schema"
+        try:
+            cloned = run(
+                [
+                    "git",
+                    "clone",
+                    "--depth",
+                    "1",
+                    "--filter=blob:none",
+                    "--sparse",
+                    KUBERNETES_JSON_SCHEMA_GIT,
+                    str(clone),
+                ]
+            )
+            if cloned.returncode != 0:
+                last_error = cloned.stderr.strip() or cloned.stdout.strip() or last_error
+                raise RuntimeError(last_error)
+            checked_out = run(
+                ["git", "-C", str(clone), "sparse-checkout", "set", kubernetes_schema_dirname()]
+            )
+            if checked_out.returncode != 0:
+                last_error = checked_out.stderr.strip() or checked_out.stdout.strip() or last_error
+                raise RuntimeError(last_error)
+            source = clone / kubernetes_schema_dirname()
+            if not source.is_dir() or not any(source.glob("*.json")):
+                raise RuntimeError(f"{kubernetes_schema_dirname()} is missing from kubernetes-json-schema")
+            kubernetes_schema_root(cache).mkdir(parents=True, exist_ok=True)
+            if version_dir.exists():
+                shutil.rmtree(version_dir)
+            shutil.copytree(source, version_dir)
+            print(f"cached Kubernetes schemas in {version_dir}")
+            return
+        except (RuntimeError, OSError) as exc:
+            last_error = str(exc)
+            if attempt < SCHEMA_DOWNLOAD_ATTEMPTS:
+                delay = retry_delay(attempt, SCHEMA_DOWNLOAD_BACKOFF_SECONDS)
+                eprint(
+                    "kubernetes-json-schema checkout failed; "
+                    f"retrying in {delay}s (attempt {attempt + 1}/{SCHEMA_DOWNLOAD_ATTEMPTS})"
+                )
+                time.sleep(delay)
+        finally:
+            shutil.rmtree(staging, ignore_errors=True)
+    eprint(
+        "could not cache kubernetes-json-schema locally; "
+        f"kubeconform will download schemas over HTTP: {last_error}"
+    )
+
+
+def kubernetes_schema_filename(api_version: str, kind: str) -> str:
+    """Match kubeconform's kubernetes-json-schema filename for one GVK."""
+    group_parts = api_version.split("/")
+    version_parts = group_parts[0].split(".")
+    kind_suffix = "-" + version_parts[0].lower()
+    if len(group_parts) > 1:
+        kind_suffix += "-" + group_parts[1].lower()
+    return kind.lower() + kind_suffix + ".json"
+
+
+def crd_schema_parts(api_version: str, kind: str) -> tuple[str, str, str] | None:
+    if "/" not in api_version:
+        return None
+    group, version = api_version.split("/", 1)
+    if "." not in group:
+        return None
+    return group, kind.lower(), version
+
+
+def prefetch_crd_schemas(text: str, cache: Path) -> None:
+    seen: set[tuple[str, str, str]] = set()
+    for document in split_documents(text):
+        try:
+            parsed = yaml.safe_load(document)
+        except yaml.YAMLError:
+            continue
+        if not isinstance(parsed, dict):
+            continue
+        api_version = str(parsed.get("apiVersion") or "")
+        kind = str(parsed.get("kind") or "")
+        if kind == "CustomResourceDefinition":
+            continue
+        parts = crd_schema_parts(api_version, kind)
+        if parts is None or parts in seen:
+            continue
+        seen.add(parts)
+        local_k8s = kubernetes_schema_dir(cache) / kubernetes_schema_filename(api_version, kind)
+        if local_k8s.is_file():
+            continue
+        group, resource_kind, version = parts
+        dest = crd_catalog_root(cache) / group / f"{resource_kind}_{version}.json"
+        missing = dest.with_name(dest.name + ".missing")
+        if dest.is_file() and dest.stat().st_size > 0:
+            continue
+        if missing.is_file():
+            continue
+        url = (
+            "https://raw.githubusercontent.com/datreeio/CRDs-catalog/"
+            + CRDS_CATALOG_SHA
+            + f"/{group}/{resource_kind}_{version}.json"
+        )
+        if download_file(url, dest) == "missing":
+            missing.parent.mkdir(parents=True, exist_ok=True)
+            missing.write_text("", encoding="utf-8")
+
+
+def kubeconform_output(completed: subprocess.CompletedProcess[str]) -> str:
+    return ((completed.stdout or "") + "\n" + (completed.stderr or "")).strip()
+
+
+def is_schema_download_failure(completed: subprocess.CompletedProcess[str]) -> bool:
+    if completed.returncode == 0:
+        return False
+    text = kubeconform_output(completed)
+    return (
+        "failed downloading schema" in text
+        or "error while downloading schema" in text
+        or "giving up after" in text
+    )
+
+
 def kubeconform(text: str, cache: Path) -> subprocess.CompletedProcess[str]:
     with tempfile.NamedTemporaryFile("w", suffix=".yaml", delete=False, encoding="utf-8") as handle:
         handle.write(text)
         name = handle.name
     try:
-        return run(
-            [
-                "kubeconform",
-                "-strict",
-                "-summary",
-                "-kubernetes-version",
-                KUBERNETES_VERSION,
-                "-cache",
-                str(cache),
-                # kubernetes-json-schema does not publish a CustomResourceDefinition
-                # document (v1.36.3-standalone-strict/customresourcedefinition*.json
-                # is absent). Skip that kind only. Do not use -ignore-missing-schemas;
-                # every other kind must resolve.
-                "-skip",
-                "CustomResourceDefinition",
-                "-schema-location",
-                "default",
-                "-schema-location",
-                CRDS_CATALOG_URL,
-                "-output",
-                "text",
-                name,
-            ]
-        )
+        command = [
+            "kubeconform",
+            "-strict",
+            "-summary",
+            "-kubernetes-version",
+            KUBERNETES_VERSION,
+            "-cache",
+            str(hashed_cache_dir(cache)),
+            # kubernetes-json-schema does not publish a CustomResourceDefinition
+            # document (v1.36.3-standalone-strict/customresourcedefinition*.json
+            # is absent). Skip that kind only. Do not use -ignore-missing-schemas;
+            # every other kind must resolve.
+            "-skip",
+            "CustomResourceDefinition",
+        ]
+        for location in kubeconform_schema_locations(cache):
+            command.extend(["-schema-location", location])
+        command.extend(["-output", "text", name])
+        return run(command)
     finally:
         Path(name).unlink(missing_ok=True)
+
+
+def kubeconform_with_retry(text: str, cache: Path) -> subprocess.CompletedProcess[str]:
+    completed = kubeconform(text, cache)
+    for attempt in range(1, KUBECONFORM_DOWNLOAD_ATTEMPTS):
+        if not is_schema_download_failure(completed):
+            return completed
+        delay = retry_delay(attempt, KUBECONFORM_DOWNLOAD_BACKOFF_SECONDS)
+        eprint(
+            "kubeconform schema download failed; "
+            f"retrying in {delay}s (attempt {attempt + 1}/{KUBECONFORM_DOWNLOAD_ATTEMPTS})"
+        )
+        time.sleep(delay)
+        completed = kubeconform(text, cache)
+    return completed
 
 
 def build_and_validate(repo: Path, relative: str, post_build: object, cache: Path) -> tuple[list[str], str]:
@@ -767,14 +1023,15 @@ def build_and_validate(repo: Path, relative: str, post_build: object, cache: Pat
     prepared = prepare_for_kubeconform(rendered)
     if re.search(r"(?m)^sops:", prepared):
         return [f"{relative}: sops metadata survived schema preparation"], ""
-    completed = kubeconform(prepared, cache)
+    prefetch_crd_schemas(prepared, cache)
+    completed = kubeconform_with_retry(prepared, cache)
     summary = ""
     for line in reversed((completed.stdout or "").splitlines()):
         if line.startswith("Summary:"):
             summary = line
             break
     if completed.returncode != 0:
-        detail = redact((completed.stdout or "") + (completed.stderr or "")).strip()
+        detail = redact(kubeconform_output(completed))
         return [f"{relative}: kubeconform failed\n{detail}"], summary
     return [], summary
 
@@ -848,17 +1105,16 @@ def manifest_checks(repo: Path) -> list[str]:
         targets.append((flux_system, None))
         seen.add(flux_system)
 
-    cache = Path(tempfile.mkdtemp(prefix="kubeconform-"))
-    try:
-        for relative, post_build in targets:
-            problems, summary = build_and_validate(repo, relative, post_build, cache)
-            if problems:
-                failures.extend(problems)
-                print(f"FAIL {relative}")
-            else:
-                print(f"OK   {relative}  {summary}")
-    finally:
-        shutil.rmtree(cache, ignore_errors=True)
+    cache = kubeconform_cache_dir()
+    print(f"kubeconform schema cache: {cache}")
+    ensure_kubernetes_schemas(cache)
+    for relative, post_build in targets:
+        problems, summary = build_and_validate(repo, relative, post_build, cache)
+        if problems:
+            failures.extend(problems)
+            print(f"FAIL {relative}")
+        else:
+            print(f"OK   {relative}  {summary}")
     if not failures:
         print("kustomize and kubeconform passed")
     return failures
@@ -973,6 +1229,63 @@ def self_test() -> None:
     assert not is_example_secret(Path("apps/skynet/node-red/node-red-admin-secret.yaml"))
     assert policy_is_vm_staging(Path("apps/vm-staging/.sops.yaml"), Path("."))
     assert not policy_is_vm_staging(Path("clusters/skynet/.sops.yaml"), Path("."))
+
+    class FakeCompleted:
+        def __init__(self, returncode: int, stdout: str = "", stderr: str = "") -> None:
+            self.returncode = returncode
+            self.stdout = stdout
+            self.stderr = stderr
+
+    assert not is_schema_download_failure(
+        FakeCompleted(0, "Summary: 1 resource found in 1 file - Valid: 1, Invalid: 0, Errors: 0, Skipped: 0")
+    )
+    assert is_schema_download_failure(
+        FakeCompleted(
+            1,
+            "stdin - Namespace default failed validation: failed downloading schema at "
+            "https://raw.githubusercontent.com/yannh/kubernetes-json-schema/master/"
+            "v1.36.3-standalone-strict/namespace-v1.json: giving up after 3 attempt(s)",
+        )
+    )
+    assert is_schema_download_failure(
+        FakeCompleted(1, "", "error while downloading schema at https://example.invalid - received HTTP status 429")
+    )
+    assert not is_schema_download_failure(
+        FakeCompleted(1, "stdin - Deployment web is invalid: additionalProperties 'foo' not allowed")
+    )
+
+    previous_cache = os.environ.get("KUBECONFORM_CACHE")
+    cache_probe = Path(tempfile.mkdtemp(prefix="kubeconform-cache-self-test-"))
+    try:
+        os.environ["KUBECONFORM_CACHE"] = str(cache_probe / "schemas")
+        resolved = kubeconform_cache_dir()
+        assert resolved == cache_probe / "schemas"
+        assert resolved.is_dir()
+        assert (resolved / "hashed").is_dir()
+        assert (resolved / "crds-catalog").is_dir()
+        locations = kubeconform_schema_locations(resolved)
+        assert locations[0].endswith(
+            "/crds-catalog/{{.Group}}/{{.ResourceKind}}_{{.ResourceAPIVersion}}.json"
+        )
+        assert "default" in locations
+        assert CRDS_CATALOG_URL in locations
+    finally:
+        if previous_cache is None:
+            os.environ.pop("KUBECONFORM_CACHE", None)
+        else:
+            os.environ["KUBECONFORM_CACHE"] = previous_cache
+        shutil.rmtree(cache_probe, ignore_errors=True)
+
+    assert crd_schema_parts("kustomize.toolkit.fluxcd.io/v1", "Kustomization") == (
+        "kustomize.toolkit.fluxcd.io",
+        "kustomization",
+        "v1",
+    )
+    assert crd_schema_parts("apps/v1", "Deployment") is None
+    assert crd_schema_parts("v1", "Namespace") is None
+    assert kubernetes_schema_filename("v1", "Namespace") == "namespace-v1.json"
+    assert kubernetes_schema_filename("apps/v1", "Deployment") == "deployment-apps-v1.json"
+    assert kubernetes_schema_filename("rbac.authorization.k8s.io/v1", "ClusterRole") == "clusterrole-rbac-v1.json"
 
     raw = "apiVersion: v1\nkind: Secret\nsops:\n  mac: ENC[x]\nstringData:\n  token: ENC[abc]\n"
     stripped = strip_top_level_sops(raw)
