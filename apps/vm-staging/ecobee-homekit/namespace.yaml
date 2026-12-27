@@ -1,0 +1,7 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: ecobee-homekit
+  labels:
+    app.kubernetes.io/name: ecobee-homekit
+    app.kubernetes.io/part-of: vm-staging

@@ -1,0 +1,2 @@
+aiohomekit==4.0.1
+paho-mqtt==2.2.0

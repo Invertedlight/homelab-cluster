@@ -1,0 +1,186 @@
+# hostNetwork is required so HomeKit mDNS (_hap._tcp) can discover the
+# Ecobee on 192.168.68.0/24. Other staging apps reach LAN unicast without
+# it (netwatch probes 192.168.68.1), but multicast discovery does not
+# cross the pod network. ClusterFirstWithHostNet keeps Service DNS for
+# Node-RED and Mosquitto.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: ecobee-homekit
+  labels:
+    app: ecobee-homekit
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: ecobee-homekit
+  template:
+    metadata:
+      labels:
+        app: ecobee-homekit
+        homelab.jameshomelab.org/schedule: vm-staging
+    spec:
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      hostNetwork: true
+      dnsPolicy: ClusterFirstWithHostNet
+      dnsConfig:
+        options:
+          - name: ndots
+            value: "2"
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 1000
+        fsGroup: 1000
+        seccompProfile:
+          type: RuntimeDefault
+      affinity:
+        nodeAffinity:
+          requiredDuringSchedulingIgnoredDuringExecution:
+            nodeSelectorTerms:
+              - matchExpressions:
+                  - key: node-role.kubernetes.io/control-plane
+                    operator: DoesNotExist
+      initContainers:
+        - name: install-python-deps
+          image: python:3.13-slim
+          imagePullPolicy: IfNotPresent
+          command:
+            - pip
+            - install
+            - --disable-pip-version-check
+            - --no-cache-dir
+            - --target
+            - /packages
+            - -r
+            - /app/requirements.txt
+          env:
+            - name: HOME
+              value: /tmp
+            - name: PIP_DISABLE_PIP_VERSION_CHECK
+              value: "1"
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          resources:
+            requests:
+              cpu: 50m
+              memory: 128Mi
+            limits:
+              memory: 256Mi
+          volumeMounts:
+            - name: app
+              mountPath: /app
+              readOnly: true
+            - name: packages
+              mountPath: /packages
+            - name: tmp
+              mountPath: /tmp
+      containers:
+        - name: collector
+          image: python:3.13-slim
+          imagePullPolicy: IfNotPresent
+          command: ["python3", "-u", "/app/collector.py", "run"]
+          env:
+            - name: PYTHONDONTWRITEBYTECODE
+              value: "1"
+            - name: PYTHONUNBUFFERED
+              value: "1"
+            - name: PYTHONPATH
+              value: /packages
+            - name: HOME
+              value: /tmp
+            - name: PAIRING_FILE
+              value: /data/pairing.json
+            - name: HEARTBEAT_FILE
+              value: /tmp/heartbeat
+            - name: POLL_INTERVAL_SECONDS
+              value: "1800"
+            - name: NODE_RED_URL
+              value: http://node-red.node-red.svc.cluster.local:1880/indoor-weather
+            - name: MQTT_HOST
+              value: mosquitto.mosquitto.svc.cluster.local
+            - name: MQTT_PORT
+              value: "1883"
+            - name: MQTT_TOPIC
+              value: sensors/indoor-weather
+            - name: SENSOR_HALLWAY
+              value: Hallway
+            - name: SENSOR_MAIN_FLOOR
+              value: Main Floor
+            - name: SENSOR_BEDROOM
+              value: Bedroom
+            - name: NODE_RED_USER
+              valueFrom:
+                secretKeyRef:
+                  name: ecobee-homekit-auth
+                  key: node-red-user
+                  optional: true
+            - name: NODE_RED_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: ecobee-homekit-auth
+                  key: node-red-password
+                  optional: true
+            - name: MQTT_USERNAME
+              valueFrom:
+                secretKeyRef:
+                  name: ecobee-homekit-auth
+                  key: mqtt-username
+                  optional: true
+            - name: MQTT_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: ecobee-homekit-auth
+                  key: mqtt-password
+                  optional: true
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+              add: ["NET_BIND_SERVICE"]
+          resources:
+            requests:
+              cpu: 50m
+              memory: 128Mi
+            limits:
+              memory: 256Mi
+          livenessProbe:
+            exec:
+              command:
+                - python3
+                - -c
+                - 'import os,time; p=os.environ.get("HEARTBEAT_FILE","/tmp/heartbeat"); hb=float(open(p).read()) if os.path.exists(p) else 0; raise SystemExit(0 if time.time()-hb < 2400 else 1)'
+            initialDelaySeconds: 60
+            periodSeconds: 60
+            timeoutSeconds: 5
+            failureThreshold: 3
+          volumeMounts:
+            - name: app
+              mountPath: /app
+              readOnly: true
+            - name: packages
+              mountPath: /packages
+              readOnly: true
+            - name: pairing
+              mountPath: /data
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        - name: app
+          configMap:
+            name: ecobee-homekit-script
+        - name: packages
+          emptyDir: {}
+        - name: pairing
+          persistentVolumeClaim:
+            claimName: ecobee-homekit-pairing
+        - name: tmp
+          emptyDir:
+            sizeLimit: 64Mi

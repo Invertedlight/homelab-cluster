@@ -34,5 +34,6 @@ Operational guides and migration records for the homelab cluster. Migration reco
 - [Webhook and routine names](webhook-names.md)
 - [Kured reboot grace for NodeDown](node-reboot-alerts.md)
 - [Node-RED flows and palette packages](../apps/base/node-red/README.md)
+- [Ecobee HomeKit collector on vm-staging](../apps/vm-staging/ecobee-homekit/README.md)
 - [Weekly Ubuntu OS updates (unattended-upgrades + kured)](os-updates.md)
 - [Homelab Weekly OS Updates Runbook (Word)](Homelab_Weekly_OS_Updates_Runbook.docx)
