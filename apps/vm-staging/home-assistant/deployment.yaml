@@ -1,0 +1,111 @@
+# hostNetwork is required so HomeKit Device discovery and HomeKit Bridge
+# advertisement use LAN mDNS. ClusterFirstWithHostNet keeps Service DNS
+# for Node-RED. Port 8123 is the Home Assistant Container default.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: home-assistant
+  labels:
+    app: home-assistant
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: home-assistant
+  template:
+    metadata:
+      labels:
+        app: home-assistant
+        homelab.jameshomelab.org/schedule: vm-staging
+    spec:
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      hostNetwork: true
+      dnsPolicy: ClusterFirstWithHostNet
+      dnsConfig:
+        options:
+          - name: ndots
+            value: "2"
+      affinity:
+        nodeAffinity:
+          requiredDuringSchedulingIgnoredDuringExecution:
+            nodeSelectorTerms:
+              - matchExpressions:
+                  - key: node-role.kubernetes.io/control-plane
+                    operator: DoesNotExist
+      initContainers:
+        - name: seed-config
+          image: ghcr.io/home-assistant/home-assistant:2026.12.3
+          imagePullPolicy: IfNotPresent
+          command: ["python3", "/templates/seed_config.py"]
+          env:
+            - name: TZ
+              value: America/Chicago
+            - name: NODE_RED_USERNAME
+              valueFrom:
+                secretKeyRef:
+                  name: home-assistant-secrets
+                  key: node-red-user
+                  optional: true
+            - name: NODE_RED_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: home-assistant-secrets
+                  key: node-red-password
+                  optional: true
+          resources:
+            requests:
+              cpu: 20m
+              memory: 64Mi
+            limits:
+              memory: 128Mi
+          volumeMounts:
+            - name: templates
+              mountPath: /templates
+              readOnly: true
+            - name: config
+              mountPath: /config
+      containers:
+        - name: home-assistant
+          image: ghcr.io/home-assistant/home-assistant:2026.12.3
+          imagePullPolicy: IfNotPresent
+          ports:
+            - name: http
+              containerPort: 8123
+          env:
+            - name: TZ
+              value: America/Chicago
+          resources:
+            requests:
+              cpu: 100m
+              memory: 512Mi
+            limits:
+              memory: 2Gi
+          startupProbe:
+            httpGet:
+              path: /
+              port: http
+            periodSeconds: 10
+            failureThreshold: 30
+          readinessProbe:
+            httpGet:
+              path: /
+              port: http
+            periodSeconds: 10
+          livenessProbe:
+            httpGet:
+              path: /
+              port: http
+            periodSeconds: 20
+          volumeMounts:
+            - name: config
+              mountPath: /config
+      volumes:
+        - name: templates
+          configMap:
+            name: home-assistant-templates
+        - name: config
+          persistentVolumeClaim:
+            claimName: home-assistant-config
