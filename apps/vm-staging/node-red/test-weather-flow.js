@@ -307,6 +307,7 @@ widgetByTitle("Outside Pressure", "ui-text");
 widgetByTitle("Sunrise", "ui-text");
 widgetByTitle("Sunset", "ui-text");
 widgetByTitle("Today's Forecast", "ui-text");
+widgetByTitle("Tomorrow's Forecast", "ui-text");
 const gaugeOrder = flow
   .filter((node) => node.type === "ui-gauge")
   .sort((a, b) => a.order - b.order)
@@ -315,11 +316,29 @@ const gaugeOrder = flow
 if (gaugeOrder !== "Outside Temp,Outside Humidity,Indoor Humidity,Pressure,Hallway (Thermostat),Main Floor,Bedroom") {
   fail("Gauges group order is not Outside Temp, humidity gauges, Pressure, then indoor temperatures: " + gaugeOrder);
 }
-for (const title of ["Outside Temperature", "Outside Pressure", "Sunrise", "Sunset", "Today's Forecast"]) {
+for (const title of ["Outside Temperature", "Outside Pressure", "Sunrise", "Sunset", "Today's Forecast", "Tomorrow's Forecast"]) {
   const widget = widgetByTitle(title, "ui-text");
   if (widget.group !== outsideGroup.id) {
     fail(title + " is not in the Outside Weather group");
   }
+}
+const todayForecastWidget = widgetByTitle("Today's Forecast", "ui-text");
+const tomorrowForecastWidget = widgetByTitle("Tomorrow's Forecast", "ui-text");
+if (
+  tomorrowForecastWidget.order !== todayForecastWidget.order + 1 ||
+  tomorrowForecastWidget.width !== todayForecastWidget.width ||
+  tomorrowForecastWidget.height !== todayForecastWidget.height ||
+  tomorrowForecastWidget.layout !== todayForecastWidget.layout ||
+  tomorrowForecastWidget.fontSize !== todayForecastWidget.fontSize ||
+  tomorrowForecastWidget.color !== todayForecastWidget.color
+) {
+  fail("Tomorrow's Forecast is not directly below Today's Forecast in the same style");
+}
+const outsideOrders = flow
+  .filter((node) => node.group === outsideGroup.id)
+  .map((node) => node.order);
+if (new Set(outsideOrders).size !== outsideOrders.length) {
+  fail("Outside Weather widgets share an order value");
 }
 if (flow.some((node) => node.type === "ui-chart" && (node.label === "Indoor Temperatures" || node.label === "Indoor Humidity"))) {
   fail("separate indoor temperature or humidity charts are still present");
@@ -728,7 +747,7 @@ if (
 ) {
   fail("dashboard is not subscribed to MQTT weather/outside");
 }
-if (!updateOutside || updateOutside.outputs !== 5 || !wiresTo(weatherMqtt, updateOutside.id)) {
+if (!updateOutside || updateOutside.outputs !== 6 || !wiresTo(weatherMqtt, updateOutside.id)) {
   fail("Outside Weather MQTT is not wired to the dashboard updater");
 }
 const storeOutside = flow.find((node) => node.name === "Store Outside Weather");
@@ -746,7 +765,7 @@ if (
 if (!applyOutside || applyOutside.outputs !== 8 || !wiresTo(parseWeather, applyOutside.id) || !wiresTo(weatherMqtt, applyOutside.id)) {
   fail("outside weather lookup is not wired to the gauge and chart updater");
 }
-for (const title of ["Outside Temperature", "Outside Pressure", "Sunrise", "Sunset", "Today's Forecast"]) {
+for (const title of ["Outside Temperature", "Outside Pressure", "Sunrise", "Sunset", "Today's Forecast", "Tomorrow's Forecast"]) {
   if (!wiresTo(updateOutside, widgetByTitle(title, "ui-text").id)) {
     fail("Outside Weather updater is not wired to " + title);
   }
@@ -767,7 +786,8 @@ if (
   String(built.url).indexOf("pressure_msl") === -1 ||
   String(built.url).indexOf("sunrise") === -1 ||
   String(built.url).indexOf("sunset") === -1 ||
-  String(built.url).indexOf("weather_code") === -1
+  String(built.url).indexOf("weather_code") === -1 ||
+  String(built.url).indexOf("forecast_days=2") === -1
 ) {
   fail("Open-Meteo URL is missing city coordinates, units, or requested fields");
 }
@@ -787,12 +807,13 @@ const parsed = runFunction(
         weather_code: 2,
       },
       daily: {
-        weather_code: [2],
-        temperature_2m_max: [71.2],
-        temperature_2m_min: [39.7],
-        precipitation_probability_max: [20],
-        sunrise: ["2026-12-27T07:26"],
-        sunset: ["2026-12-27T17:42"],
+        time: ["2026-12-27", "2026-12-28"],
+        weather_code: [2, 61],
+        temperature_2m_max: [71.2, 66.4],
+        temperature_2m_min: [39.7, 45.1],
+        precipitation_probability_max: [20, 70],
+        sunrise: ["2026-12-27T07:26", "2026-12-28T07:27"],
+        sunset: ["2026-12-27T17:42", "2026-12-28T17:42"],
       },
     },
   },
@@ -827,6 +848,18 @@ if (weatherPayload.high_f !== 71.2 || weatherPayload.low_f !== 39.7 || weatherPa
 if (String(weatherPayload.forecast).indexOf("Partly cloudy") === -1 || String(weatherPayload.forecast).indexOf("20%") === -1) {
   fail("Open-Meteo parser did not build a human-readable forecast");
 }
+if (
+  weatherPayload.tomorrow_condition !== "Slight rain" ||
+  weatherPayload.tomorrow_high_f !== 66.4 ||
+  weatherPayload.tomorrow_low_f !== 45.1 ||
+  weatherPayload.tomorrow_precip_probability !== 70 ||
+  weatherPayload.tomorrow_date !== "2026-12-28"
+) {
+  fail("Open-Meteo parser did not keep tomorrow's condition, high, low, and precip chance from daily index 1");
+}
+if (weatherPayload.tomorrow_forecast !== "Slight rain · High 66.4°F / Low 45.1°F · Precip 70%") {
+  fail("Open-Meteo parser did not build tomorrow's forecast in the same style as today's: " + weatherPayload.tomorrow_forecast);
+}
 
 const surfaceOnly = runFunction(
   parseWeather.func,
@@ -855,8 +888,8 @@ if (surfacePayload.sunrise !== "6:05 AM" || surfacePayload.sunset !== "8:30 PM")
 }
 
 const outsideDisplayed = runFunction(updateOutside.func, { payload: parsed.payload }, {}, weatherEnv);
-if (!Array.isArray(outsideDisplayed) || outsideDisplayed.length !== 5) {
-  fail("Outside Weather updater did not emit the five dashboard fields");
+if (!Array.isArray(outsideDisplayed) || outsideDisplayed.length !== 6) {
+  fail("Outside Weather updater did not emit the six dashboard fields");
 }
 if (String(outsideDisplayed[0].payload).indexOf("63.9") === -1 || String(outsideDisplayed[1].payload).indexOf("30.27") === -1) {
   fail("Outside Weather dashboard text is missing temperature or pressure");
@@ -866,6 +899,18 @@ if (outsideDisplayed[2].payload !== "7:26 AM" || outsideDisplayed[3].payload !==
 }
 if (String(outsideDisplayed[4].payload).indexOf("Partly cloudy") === -1) {
   fail("Outside Weather dashboard text is missing today's forecast");
+}
+if (outsideDisplayed[5].payload !== "Slight rain · High 66.4°F / Low 45.1°F · Precip 70%") {
+  fail("Outside Weather dashboard text is missing tomorrow's forecast");
+}
+const legacyDisplayed = runFunction(
+  updateOutside.func,
+  { payload: JSON.stringify({ forecast: "Clear sky", high_f: 60, low_f: 40 }) },
+  {},
+  weatherEnv
+);
+if (!Array.isArray(legacyDisplayed) || legacyDisplayed[5].payload !== "—") {
+  fail("Outside Weather updater should show a dash for tomorrow until a payload with tomorrow arrives");
 }
 
 const storedOutside = runFunction(
