@@ -4,7 +4,7 @@
     "type": "tab",
     "label": "Flow 1",
     "disabled": false,
-    "info": "Weather Data on /ui is public and view-only on FlowFuse Dashboard 2.0. inHg and hPa are editor injects. Dashboard controls accept input only after the admin HTTP login. Staging also accepts POST /indoor-weather (admin Basic Auth) for indoor Ecobee readings. Outside Weather sits above the compact Gauges group. Open-Meteo is polled for city-level Cibolo coordinates from WEATHER_LAT/WEATHER_LON, parsed, and published to MQTT weather/outside with retain. The same flow subscribes to that topic for the dashboard. Temperature and humidity charts combine outdoor and indoor series. Live chart points append; the 4-day public.weatherdata history load replaces each combined chart with every series and restores the latest non-null gauge, indoor humidity, and last-updated values after a restart. Station altitude is the static 789.3 ft value in the STATION_ALTITUDE_FT flow env var.",
+    "info": "Weather Data on /ui is public and view-only on FlowFuse Dashboard 2.0. inHg and hPa are editor injects. Dashboard controls accept input only after the admin HTTP login. Staging also accepts POST /indoor-weather (admin Basic Auth) for indoor Ecobee readings. Outside Weather sits above the compact Gauges group. Open-Meteo is polled for city-level Cibolo coordinates from WEATHER_LAT/WEATHER_LON, parsed, persisted to public.weatherdata, and published to MQTT weather/outside with retain. The same flow subscribes to that topic for the dashboard and fills the Outside Temp, Outside Humidity, and Pressure gauges plus the combined charts. Temperature and humidity charts combine outdoor and indoor series. Live chart points append; the 4-day public.weatherdata history load replaces each combined chart with every series. A separate startup restore query loads the latest non-null outdoor and indoor gauge values so mixed indoor-only and outdoor-only rows cannot wipe the other gauges. Station altitude is the static 789.3 ft value in the STATION_ALTITUDE_FT flow env var.",
     "env": [
       {
         "name": "STATION_ALTITUDE_FT",
@@ -576,12 +576,12 @@
     "z": "e957afae9c5319c9",
     "name": "",
     "group": "a7c1e4b90d2f3856",
-    "order": 2,
-    "width": 6,
+    "order": 4,
+    "width": 3,
     "height": 3,
     "gtype": "gauge-34",
     "gstyle": "needle",
-    "title": "Barometric Pressure",
+    "title": "Pressure",
     "units": "(Normalized to Sea Level)",
     "prefix": "",
     "suffix": "",
@@ -1078,8 +1078,7 @@
     "wires": [
       [
         "b8d2f5c01e3a4967",
-        "09767e7740f6e227",
-        "c7a91e4b20d5386f"
+        "09767e7740f6e227"
       ]
     ]
   },
@@ -1266,11 +1265,11 @@
     "name": "",
     "group": "a7c1e4b90d2f3856",
     "order": 1,
-    "width": 6,
+    "width": 3,
     "height": 3,
     "gtype": "gauge-34",
     "gstyle": "needle",
-    "title": "Outdoor Temperature",
+    "title": "Outside Temp",
     "units": "°F",
     "prefix": "",
     "suffix": "°F",
@@ -1735,7 +1734,7 @@
     "z": "e957afae9c5319c9",
     "name": "",
     "group": "a7c1e4b90d2f3856",
-    "order": 3,
+    "order": 5,
     "width": 4,
     "height": 3,
     "gtype": "gauge-34",
@@ -1786,7 +1785,7 @@
     "z": "e957afae9c5319c9",
     "name": "",
     "group": "a7c1e4b90d2f3856",
-    "order": 4,
+    "order": 6,
     "width": 4,
     "height": 3,
     "gtype": "gauge-34",
@@ -1837,7 +1836,7 @@
     "z": "e957afae9c5319c9",
     "name": "",
     "group": "a7c1e4b90d2f3856",
-    "order": 5,
+    "order": 7,
     "width": 4,
     "height": 3,
     "gtype": "gauge-34",
@@ -1990,7 +1989,7 @@
     "type": "function",
     "z": "e957afae9c5319c9",
     "name": "Build Open-Meteo URL",
-    "func": "function envNum(name, fallback) {\n    var value = env.get(name);\n    var n = (typeof value === \"number\") ? value : parseFloat(value);\n    return Number.isFinite(n) ? n : fallback;\n}\nvar lat = envNum(\"WEATHER_LAT\", 29.56);\nvar lon = envNum(\"WEATHER_LON\", -98.23);\nmsg.method = \"GET\";\nmsg.url = \"https://api.open-meteo.com/v1/forecast?latitude=\" + lat + \"&longitude=\" + lon\n    + \"&current=temperature_2m,pressure_msl,surface_pressure,weather_code\"\n    + \"&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,sunrise,sunset\"\n    + \"&temperature_unit=fahrenheit&timezone=America%2FChicago&forecast_days=1\";\nreturn msg;",
+    "func": "function envNum(name, fallback) {\n    var value = env.get(name);\n    var n = (typeof value === \"number\") ? value : parseFloat(value);\n    return Number.isFinite(n) ? n : fallback;\n}\nvar lat = envNum(\"WEATHER_LAT\", 29.56);\nvar lon = envNum(\"WEATHER_LON\", -98.23);\nmsg.method = \"GET\";\nmsg.url = \"https://api.open-meteo.com/v1/forecast?latitude=\" + lat + \"&longitude=\" + lon\n    + \"&current=temperature_2m,relative_humidity_2m,pressure_msl,surface_pressure,weather_code\"\n    + \"&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,sunrise,sunset\"\n    + \"&temperature_unit=fahrenheit&timezone=America%2FChicago&forecast_days=1\";\nreturn msg;",
     "outputs": 1,
     "noerr": 0,
     "initialize": "",
@@ -2033,7 +2032,7 @@
     "type": "function",
     "z": "e957afae9c5319c9",
     "name": "Parse Open-Meteo",
-    "func": "function finite(value) {\n    if (value === null || value === undefined || value === \"\") {\n        return null;\n    }\n    var n = typeof value === \"number\" ? value : parseFloat(value);\n    return Number.isFinite(n) ? n : null;\n}\nfunction first(list) {\n    return Array.isArray(list) && list.length ? list[0] : null;\n}\nfunction formatClock(iso) {\n    var match = String(iso || \"\").match(/T(\\d{2}):(\\d{2})/);\n    if (!match) {\n        return null;\n    }\n    var hour = parseInt(match[1], 10);\n    var minute = match[2];\n    var suffix = hour >= 12 ? \"PM\" : \"AM\";\n    var hour12 = hour % 12;\n    if (hour12 === 0) {\n        hour12 = 12;\n    }\n    return hour12 + \":\" + minute + \" \" + suffix;\n}\nfunction weatherCondition(code) {\n    var n = finite(code);\n    if (n === null) {\n        return \"Unknown\";\n    }\n    var map = {\n        0: \"Clear sky\",\n        1: \"Mainly clear\",\n        2: \"Partly cloudy\",\n        3: \"Overcast\",\n        45: \"Fog\",\n        48: \"Depositing rime fog\",\n        51: \"Light drizzle\",\n        53: \"Drizzle\",\n        55: \"Dense drizzle\",\n        56: \"Light freezing drizzle\",\n        57: \"Freezing drizzle\",\n        61: \"Slight rain\",\n        63: \"Rain\",\n        65: \"Heavy rain\",\n        66: \"Light freezing rain\",\n        67: \"Freezing rain\",\n        71: \"Slight snow\",\n        73: \"Snow\",\n        75: \"Heavy snow\",\n        77: \"Snow grains\",\n        80: \"Slight rain showers\",\n        81: \"Rain showers\",\n        82: \"Violent rain showers\",\n        85: \"Slight snow showers\",\n        86: \"Heavy snow showers\",\n        95: \"Thunderstorm\",\n        96: \"Thunderstorm with hail\",\n        99: \"Thunderstorm with heavy hail\"\n    };\n    return map[n] || (\"Weather code \" + n);\n}\n\nif (msg.statusCode && msg.statusCode >= 400) {\n    node.warn(\"Open-Meteo request failed with HTTP \" + msg.statusCode);\n    return null;\n}\nvar body = msg.payload;\nif (typeof body === \"string\") {\n    try {\n        body = JSON.parse(body);\n    } catch (err) {\n        node.warn(\"Open-Meteo payload is not JSON\");\n        return null;\n    }\n}\nif (!body || typeof body !== \"object\" || body.error) {\n    node.warn(\"Open-Meteo payload is missing forecast data\");\n    return null;\n}\n\nvar current = body.current || {};\nvar daily = body.daily || {};\nvar temperature = finite(current.temperature_2m);\nvar pressureHpa = finite(current.pressure_msl);\nif (pressureHpa === null) {\n    pressureHpa = finite(current.surface_pressure);\n}\nvar pressureInhg = pressureHpa === null ? null : parseFloat((pressureHpa * 0.029529983).toFixed(2));\nvar weatherCode = finite(current.weather_code);\nif (weatherCode === null) {\n    weatherCode = finite(first(daily.weather_code));\n}\nvar high = finite(first(daily.temperature_2m_max));\nvar low = finite(first(daily.temperature_2m_min));\nvar precip = finite(first(daily.precipitation_probability_max));\nvar sunrise = formatClock(first(daily.sunrise));\nvar sunset = formatClock(first(daily.sunset));\nvar condition = weatherCondition(weatherCode);\nvar forecast = condition;\nif (high !== null || low !== null) {\n    forecast += \" · High \" + (high === null ? \"—\" : high.toFixed(1)) + \"°F / Low \" + (low === null ? \"—\" : low.toFixed(1)) + \"°F\";\n}\nif (precip !== null) {\n    forecast += \" · Precip \" + Math.round(precip) + \"%\";\n}\n\nvar weather = {\n    temperature_f: temperature,\n    pressure_hpa: pressureHpa,\n    pressure_inhg: pressureInhg,\n    sunrise: sunrise,\n    sunset: sunset,\n    condition: condition,\n    high_f: high,\n    low_f: low,\n    precip_probability: precip,\n    weather_code: weatherCode,\n    forecast: forecast,\n    updated: new Date().toLocaleString()\n};\nmsg.topic = \"weather/outside\";\nmsg.payload = JSON.stringify(weather);\nmsg.retain = true;\nmsg.qos = 1;\nreturn msg;",
+    "func": "function finite(value) {\n    if (value === null || value === undefined || value === \"\") {\n        return null;\n    }\n    var n = typeof value === \"number\" ? value : parseFloat(value);\n    return Number.isFinite(n) ? n : null;\n}\nfunction first(list) {\n    return Array.isArray(list) && list.length ? list[0] : null;\n}\nfunction formatClock(iso) {\n    var match = String(iso || \"\").match(/T(\\d{2}):(\\d{2})/);\n    if (!match) {\n        return null;\n    }\n    var hour = parseInt(match[1], 10);\n    var minute = match[2];\n    var suffix = hour >= 12 ? \"PM\" : \"AM\";\n    var hour12 = hour % 12;\n    if (hour12 === 0) {\n        hour12 = 12;\n    }\n    return hour12 + \":\" + minute + \" \" + suffix;\n}\nfunction weatherCondition(code) {\n    var n = finite(code);\n    if (n === null) {\n        return \"Unknown\";\n    }\n    var map = {\n        0: \"Clear sky\",\n        1: \"Mainly clear\",\n        2: \"Partly cloudy\",\n        3: \"Overcast\",\n        45: \"Fog\",\n        48: \"Depositing rime fog\",\n        51: \"Light drizzle\",\n        53: \"Drizzle\",\n        55: \"Dense drizzle\",\n        56: \"Light freezing drizzle\",\n        57: \"Freezing drizzle\",\n        61: \"Slight rain\",\n        63: \"Rain\",\n        65: \"Heavy rain\",\n        66: \"Light freezing rain\",\n        67: \"Freezing rain\",\n        71: \"Slight snow\",\n        73: \"Snow\",\n        75: \"Heavy snow\",\n        77: \"Snow grains\",\n        80: \"Slight rain showers\",\n        81: \"Rain showers\",\n        82: \"Violent rain showers\",\n        85: \"Slight snow showers\",\n        86: \"Heavy snow showers\",\n        95: \"Thunderstorm\",\n        96: \"Thunderstorm with hail\",\n        99: \"Thunderstorm with heavy hail\"\n    };\n    return map[n] || (\"Weather code \" + n);\n}\n\nif (msg.statusCode && msg.statusCode >= 400) {\n    node.warn(\"Open-Meteo request failed with HTTP \" + msg.statusCode);\n    return null;\n}\nvar body = msg.payload;\nif (typeof body === \"string\") {\n    try {\n        body = JSON.parse(body);\n    } catch (err) {\n        node.warn(\"Open-Meteo payload is not JSON\");\n        return null;\n    }\n}\nif (!body || typeof body !== \"object\" || body.error) {\n    node.warn(\"Open-Meteo payload is missing forecast data\");\n    return null;\n}\n\nvar current = body.current || {};\nvar daily = body.daily || {};\nvar temperature = finite(current.temperature_2m);\nvar humidity = finite(current.relative_humidity_2m);\nvar surfaceHpa = finite(current.surface_pressure);\nvar pressureHpa = finite(current.pressure_msl);\nif (pressureHpa === null) {\n    pressureHpa = finite(current.surface_pressure);\n}\nvar pressureInhg = pressureHpa === null ? null : parseFloat((pressureHpa * 0.029529983).toFixed(2));\nvar weatherCode = finite(current.weather_code);\nif (weatherCode === null) {\n    weatherCode = finite(first(daily.weather_code));\n}\nvar high = finite(first(daily.temperature_2m_max));\nvar low = finite(first(daily.temperature_2m_min));\nvar precip = finite(first(daily.precipitation_probability_max));\nvar sunrise = formatClock(first(daily.sunrise));\nvar sunset = formatClock(first(daily.sunset));\nvar condition = weatherCondition(weatherCode);\nvar forecast = condition;\nif (high !== null || low !== null) {\n    forecast += \" · High \" + (high === null ? \"—\" : high.toFixed(1)) + \"°F / Low \" + (low === null ? \"—\" : low.toFixed(1)) + \"°F\";\n}\nif (precip !== null) {\n    forecast += \" · Precip \" + Math.round(precip) + \"%\";\n}\n\nvar weather = {\n    temperature_f: temperature,\n    humidity: humidity,\n    pressure_hpa: pressureHpa,\n    surface_pressure_hpa: surfaceHpa,\n    pressure_inhg: pressureInhg,\n    sunrise: sunrise,\n    sunset: sunset,\n    condition: condition,\n    high_f: high,\n    low_f: low,\n    precip_probability: precip,\n    weather_code: weatherCode,\n    forecast: forecast,\n    updated: new Date().toLocaleString()\n};\nmsg.topic = \"weather/outside\";\nmsg.payload = JSON.stringify(weather);\nmsg.retain = true;\nmsg.qos = 1;\nreturn msg;",
     "outputs": 1,
     "noerr": 0,
     "initialize": "",
@@ -2043,7 +2042,9 @@
     "y": 1560,
     "wires": [
       [
-        "b3c6f9025d7e84a1"
+        "b3c6f9025d7e84a1",
+        "d4e81a70c2b3956f",
+        "e5f92b81d3c40670"
       ]
     ]
   },
@@ -2082,7 +2083,8 @@
     "y": 1640,
     "wires": [
       [
-        "e6f92c3580a1b7d4"
+        "e6f92c3580a1b7d4",
+        "e5f92b81d3c40670"
       ]
     ]
   },
@@ -2232,8 +2234,8 @@
     "type": "function",
     "z": "e957afae9c5319c9",
     "name": "Restore Latest Gauges",
-    "func": "function stationAltitudeFt() {\n    var value = env.get(\"STATION_ALTITUDE_FT\");\n    var n = (typeof value === \"number\") ? value : parseFloat(value);\n    return Number.isFinite(n) ? n : 789.3;\n}\nfunction finite(value) {\n    if (value === null || value === undefined || value === \"\") {\n        return null;\n    }\n    var n = typeof value === \"number\" ? value : parseFloat(value);\n    return Number.isFinite(n) ? n : null;\n}\nfunction timestampMs(row) {\n    if (row.timestamp !== null && row.timestamp !== undefined && row.timestamp !== \"\") {\n        var n = Number(row.timestamp);\n        if (Number.isFinite(n)) {\n            return n < 1e12 ? n * 1000 : n;\n        }\n    }\n    if (row.timelog) {\n        var parsed = new Date(row.timelog).getTime();\n        if (Number.isFinite(parsed)) {\n            return parsed;\n        }\n    }\n    return null;\n}\nfunction latest(rows, key) {\n    for (var i = rows.length - 1; i >= 0; i--) {\n        var value = finite((rows[i] || {})[key]);\n        if (value !== null) {\n            return { value: value, timestamp: timestampMs(rows[i] || {}) };\n        }\n    }\n    return null;\n}\nfunction clone() {\n    return RED.util.cloneMessage(msg);\n}\nfunction gaugeTemp(value) {\n    var out = clone();\n    out.payload = { temperature: value };\n    out.ui_update = { min: -10, max: 110, units: \"°F\", suffix: \"°F\" };\n    return out;\n}\nfunction indoorGauge(value) {\n    var out = clone();\n    out.payload = value;\n    out.ui_update = { min: -10, max: 110, units: \"°F\", suffix: \"°F\" };\n    return out;\n}\n\nvar rows = [];\nif (msg.payload && Array.isArray(msg.payload.rows)) {\n    rows = msg.payload.rows;\n} else if (Array.isArray(msg.payload)) {\n    rows = msg.payload;\n}\n\nvar outdoorTemp = latest(rows, \"temperature\");\nvar outdoorHum = latest(rows, \"humidity\");\nvar outdoorPressure = latest(rows, \"pressure\");\nvar indoorHum = latest(rows, \"indoor_humidity\");\nvar hallway = latest(rows, \"indoor_temp_hallway\");\nvar mainFloor = latest(rows, \"indoor_temp_main_floor\");\nvar bedroom = latest(rows, \"indoor_temp_bedroom\");\n\nvar altitude = stationAltitudeFt();\nglobal.set(\"alt\", altitude);\n\nif (outdoorTemp) {\n    global.set(\"temperature\", parseFloat(outdoorTemp.value.toFixed(1)));\n}\nif (outdoorHum) {\n    global.set(\"humidity\", parseFloat(outdoorHum.value.toFixed(2)));\n}\nif (indoorHum) {\n    global.set(\"indoor_humidity\", indoorHum.value);\n}\nif (hallway) {\n    global.set(\"indoor_temp_hallway\", hallway.value);\n}\nif (mainFloor) {\n    global.set(\"indoor_temp_main_floor\", mainFloor.value);\n}\nif (bedroom) {\n    global.set(\"indoor_temp_bedroom\", bedroom.value);\n}\n\nvar pressureMsg = null;\nif (outdoorPressure) {\n    var hpa = outdoorPressure.value;\n    var inHG_to_hPa = 33.8638866667;\n    var hPA_to_inHG = 0.02952998307;\n    var inHG_delta = altitude / 50 * 0.06;\n    var hPa_delta = inHG_delta * inHG_to_hPa;\n    var adj_hpa = hpa + hPa_delta;\n    var unit_text = \"inHg\";\n    var control = { min: 25, max: 35 };\n    var pressure = hpa;\n    var adj_pressure = adj_hpa;\n    if (global.get(\"Toggle_units\") == true) {\n        unit_text = \"hPa\";\n        control = { min: 800, max: 1200 };\n    } else {\n        pressure = hpa * hPA_to_inHG;\n        adj_pressure = adj_hpa * hPA_to_inHG;\n    }\n    global.set(\"pressure\", parseFloat(pressure.toFixed(2)));\n    global.set(\"adj_pressure\", parseFloat(adj_pressure.toFixed(2)));\n    global.set(\"ui_control\", control);\n    pressureMsg = clone();\n    pressureMsg.payload = {\n        pressure: global.get(\"pressure\"),\n        adj_pressure: global.get(\"adj_pressure\"),\n        temperature: global.get(\"temperature\"),\n        humidity: global.get(\"humidity\"),\n        unit_text: unit_text\n    };\n    pressureMsg.ui_control = control;\n    pressureMsg.ui_update = {\n        min: control.min,\n        max: control.max,\n        label: \"Barometric Pressure \" + pressureMsg.payload.pressure + \" \" + unit_text,\n        units: \"(Normalized to Sea Level) \" + unit_text\n    };\n}\n\nvar indoorUpdated = null;\nvar indoorStamp = null;\n[indoorHum, hallway, mainFloor, bedroom].forEach(function (item) {\n    if (item && item.timestamp && (indoorStamp === null || item.timestamp > indoorStamp)) {\n        indoorStamp = item.timestamp;\n    }\n});\nif (indoorStamp) {\n    indoorUpdated = new Date(indoorStamp).toLocaleString();\n    global.set(\"indoor_updated\", indoorUpdated);\n}\n\nvar outdoorUpdated = null;\nvar outdoorStamp = null;\n[outdoorTemp, outdoorHum, outdoorPressure].forEach(function (item) {\n    if (item && item.timestamp && (outdoorStamp === null || item.timestamp > outdoorStamp)) {\n        outdoorStamp = item.timestamp;\n    }\n});\nif (outdoorStamp) {\n    outdoorUpdated = new Date(outdoorStamp).toLocaleString();\n}\n\nvar outdoorHumMsg = null;\nif (outdoorHum) {\n    outdoorHumMsg = clone();\n    outdoorHumMsg.payload = { humidity: outdoorHum.value };\n}\nvar indoorHumMsg = null;\nif (indoorHum) {\n    indoorHumMsg = clone();\n    indoorHumMsg.payload = String(indoorHum.value) + \" %\";\n}\nvar indoorUpdatedMsg = null;\nif (indoorUpdated) {\n    indoorUpdatedMsg = clone();\n    indoorUpdatedMsg.payload = indoorUpdated;\n}\nvar outdoorUpdatedMsg = null;\nif (outdoorUpdated) {\n    outdoorUpdatedMsg = clone();\n    outdoorUpdatedMsg.payload = outdoorUpdated;\n}\n\nreturn [\n    outdoorTemp ? gaugeTemp(global.get(\"temperature\")) : null,\n    pressureMsg,\n    hallway ? indoorGauge(hallway.value) : null,\n    mainFloor ? indoorGauge(mainFloor.value) : null,\n    bedroom ? indoorGauge(bedroom.value) : null,\n    indoorHumMsg,\n    indoorUpdatedMsg,\n    outdoorHumMsg,\n    outdoorUpdatedMsg\n];",
-    "outputs": 9,
+    "func": "function stationAltitudeFt() {\n    var value = env.get(\"STATION_ALTITUDE_FT\");\n    var n = (typeof value === \"number\") ? value : parseFloat(value);\n    return Number.isFinite(n) ? n : 789.3;\n}\nfunction finite(value) {\n    if (value === null || value === undefined || value === \"\") {\n        return null;\n    }\n    var n = typeof value === \"number\" ? value : parseFloat(value);\n    return Number.isFinite(n) ? n : null;\n}\nfunction timestampMs(row, key) {\n    if (key && row[key + \"_ts\"] !== null && row[key + \"_ts\"] !== undefined && row[key + \"_ts\"] !== \"\") {\n        var keyed = Number(row[key + \"_ts\"]);\n        if (Number.isFinite(keyed)) {\n            return keyed < 1e12 ? keyed * 1000 : keyed;\n        }\n    }\n    if (row.timestamp !== null && row.timestamp !== undefined && row.timestamp !== \"\") {\n        var n = Number(row.timestamp);\n        if (Number.isFinite(n)) {\n            return n < 1e12 ? n * 1000 : n;\n        }\n    }\n    if (row.timelog) {\n        var parsed = new Date(row.timelog).getTime();\n        if (Number.isFinite(parsed)) {\n            return parsed;\n        }\n    }\n    return null;\n}\nfunction latest(rows, key) {\n    for (var i = rows.length - 1; i >= 0; i--) {\n        var row = rows[i] || {};\n        var value = finite(row[key]);\n        if (value !== null) {\n            return { value: value, timestamp: timestampMs(row, key) };\n        }\n    }\n    return null;\n}\nfunction clone() {\n    return RED.util.cloneMessage(msg);\n}\nfunction gaugeTemp(value) {\n    var out = clone();\n    out.payload = { temperature: value };\n    out.ui_update = { min: -10, max: 110, units: \"°F\", suffix: \"°F\" };\n    return out;\n}\nfunction indoorGauge(value) {\n    var out = clone();\n    out.payload = value;\n    out.ui_update = { min: -10, max: 110, units: \"°F\", suffix: \"°F\" };\n    return out;\n}\nfunction humidityGauge(value) {\n    var out = clone();\n    out.payload = value;\n    out.ui_update = { min: 0, max: 100, units: \"%\", suffix: \"%\" };\n    return out;\n}\n\nvar rows = [];\nif (msg.payload && Array.isArray(msg.payload.rows)) {\n    rows = msg.payload.rows;\n} else if (Array.isArray(msg.payload)) {\n    rows = msg.payload;\n} else if (msg.payload && typeof msg.payload === \"object\") {\n    rows = [msg.payload];\n}\n\nvar outdoorTemp = latest(rows, \"temperature\");\nvar outdoorHum = latest(rows, \"humidity\");\nvar outdoorPressure = latest(rows, \"pressure\");\nvar indoorHum = latest(rows, \"indoor_humidity\");\nvar hallway = latest(rows, \"indoor_temp_hallway\");\nvar mainFloor = latest(rows, \"indoor_temp_main_floor\");\nvar bedroom = latest(rows, \"indoor_temp_bedroom\");\n\nvar altitude = stationAltitudeFt();\nglobal.set(\"alt\", altitude);\nif (global.get(\"Toggle_units\") !== true && global.get(\"Toggle_units\") !== false) {\n    global.set(\"Toggle_units\", false);\n}\n\nif (outdoorTemp) {\n    global.set(\"temperature\", parseFloat(outdoorTemp.value.toFixed(1)));\n}\nif (outdoorHum) {\n    global.set(\"humidity\", parseFloat(outdoorHum.value.toFixed(2)));\n}\nif (indoorHum) {\n    global.set(\"indoor_humidity\", indoorHum.value);\n}\nif (hallway) {\n    global.set(\"indoor_temp_hallway\", hallway.value);\n}\nif (mainFloor) {\n    global.set(\"indoor_temp_main_floor\", mainFloor.value);\n}\nif (bedroom) {\n    global.set(\"indoor_temp_bedroom\", bedroom.value);\n}\n\nvar pressureMsg = null;\nif (outdoorPressure) {\n    var hpa = outdoorPressure.value;\n    var inHG_to_hPa = 33.8638866667;\n    var hPA_to_inHG = 0.02952998307;\n    var inHG_delta = altitude / 50 * 0.06;\n    var hPa_delta = inHG_delta * inHG_to_hPa;\n    var adj_hpa = hpa + hPa_delta;\n    var unit_text = \"inHg\";\n    var control = { min: 25, max: 35 };\n    var pressure = hpa;\n    var adj_pressure = adj_hpa;\n    if (global.get(\"Toggle_units\") == true) {\n        unit_text = \"hPa\";\n        control = { min: 800, max: 1200 };\n    } else {\n        pressure = hpa * hPA_to_inHG;\n        adj_pressure = adj_hpa * hPA_to_inHG;\n    }\n    global.set(\"pressure\", parseFloat(pressure.toFixed(2)));\n    global.set(\"adj_pressure\", parseFloat(adj_pressure.toFixed(2)));\n    global.set(\"ui_control\", control);\n    pressureMsg = clone();\n    pressureMsg.payload = {\n        pressure: global.get(\"pressure\"),\n        adj_pressure: global.get(\"adj_pressure\"),\n        temperature: global.get(\"temperature\"),\n        humidity: global.get(\"humidity\"),\n        unit_text: unit_text\n    };\n    pressureMsg.ui_control = control;\n    pressureMsg.ui_update = {\n        min: control.min,\n        max: control.max,\n        label: \"Pressure \" + pressureMsg.payload.pressure + \" \" + unit_text,\n        units: \"(Normalized to Sea Level) \" + unit_text\n    };\n}\n\nvar indoorUpdated = null;\nvar indoorStamp = null;\n[indoorHum, hallway, mainFloor, bedroom].forEach(function (item) {\n    if (item && item.timestamp && (indoorStamp === null || item.timestamp > indoorStamp)) {\n        indoorStamp = item.timestamp;\n    }\n});\nif (indoorStamp) {\n    indoorUpdated = new Date(indoorStamp).toLocaleString();\n    global.set(\"indoor_updated\", indoorUpdated);\n}\n\nvar outdoorUpdated = null;\nvar outdoorStamp = null;\n[outdoorTemp, outdoorHum, outdoorPressure].forEach(function (item) {\n    if (item && item.timestamp && (outdoorStamp === null || item.timestamp > outdoorStamp)) {\n        outdoorStamp = item.timestamp;\n    }\n});\nif (outdoorStamp) {\n    outdoorUpdated = new Date(outdoorStamp).toLocaleString();\n}\n\nvar outdoorHumMsg = null;\nif (outdoorHum) {\n    outdoorHumMsg = clone();\n    outdoorHumMsg.payload = { humidity: outdoorHum.value };\n}\nvar indoorHumMsg = null;\nif (indoorHum) {\n    indoorHumMsg = clone();\n    indoorHumMsg.payload = String(indoorHum.value) + \" %\";\n}\nvar indoorUpdatedMsg = null;\nif (indoorUpdated) {\n    indoorUpdatedMsg = clone();\n    indoorUpdatedMsg.payload = indoorUpdated;\n}\nvar outdoorUpdatedMsg = null;\nif (outdoorUpdated) {\n    outdoorUpdatedMsg = clone();\n    outdoorUpdatedMsg.payload = outdoorUpdated;\n}\n\nreturn [\n    outdoorTemp ? gaugeTemp(global.get(\"temperature\")) : null,\n    pressureMsg,\n    hallway ? indoorGauge(hallway.value) : null,\n    mainFloor ? indoorGauge(mainFloor.value) : null,\n    bedroom ? indoorGauge(bedroom.value) : null,\n    indoorHumMsg,\n    indoorUpdatedMsg,\n    outdoorHumMsg,\n    outdoorUpdatedMsg,\n    outdoorHum ? humidityGauge(outdoorHum.value) : null,\n    indoorHum ? humidityGauge(indoorHum.value) : null\n];",
+    "outputs": 11,
     "noerr": 0,
     "initialize": "",
     "finalize": "",
@@ -2267,6 +2269,218 @@
       ],
       [
         "41ac8a0831d2dbc0"
+      ],
+      [
+        "f60a3c92e4d51781"
+      ],
+      [
+        "a71b4d03f5e62892"
+      ]
+    ]
+  },
+  {
+    "id": "f60a3c92e4d51781",
+    "type": "ui-gauge",
+    "z": "e957afae9c5319c9",
+    "name": "",
+    "group": "a7c1e4b90d2f3856",
+    "order": 2,
+    "width": 3,
+    "height": 3,
+    "gtype": "gauge-34",
+    "gstyle": "needle",
+    "title": "Outside Humidity",
+    "units": "%",
+    "prefix": "",
+    "suffix": "%",
+    "segments": [
+      {
+        "from": 0,
+        "color": "#1dcdff",
+        "text": "",
+        "textType": "label"
+      },
+      {
+        "from": 40,
+        "color": "#00ff00",
+        "text": "",
+        "textType": "label"
+      },
+      {
+        "from": 70,
+        "color": "#ffff00",
+        "text": "",
+        "textType": "label"
+      }
+    ],
+    "min": 0,
+    "max": 100,
+    "sizeThickness": 10,
+    "sizeGap": 2,
+    "sizeKeyThickness": 6,
+    "styleRounded": true,
+    "styleGlow": false,
+    "className": "",
+    "value": "payload",
+    "valueType": "msg",
+    "x": 700,
+    "y": 460,
+    "wires": [
+      []
+    ]
+  },
+  {
+    "id": "a71b4d03f5e62892",
+    "type": "ui-gauge",
+    "z": "e957afae9c5319c9",
+    "name": "Indoor Humidity Gauge",
+    "group": "a7c1e4b90d2f3856",
+    "order": 3,
+    "width": 3,
+    "height": 3,
+    "gtype": "gauge-34",
+    "gstyle": "needle",
+    "title": "Indoor Humidity",
+    "units": "%",
+    "prefix": "",
+    "suffix": "%",
+    "segments": [
+      {
+        "from": 0,
+        "color": "#1dcdff",
+        "text": "",
+        "textType": "label"
+      },
+      {
+        "from": 40,
+        "color": "#00ff00",
+        "text": "",
+        "textType": "label"
+      },
+      {
+        "from": 70,
+        "color": "#ffff00",
+        "text": "",
+        "textType": "label"
+      }
+    ],
+    "min": 0,
+    "max": 100,
+    "sizeThickness": 10,
+    "sizeGap": 2,
+    "sizeKeyThickness": 6,
+    "styleRounded": true,
+    "styleGlow": false,
+    "className": "",
+    "value": "payload",
+    "valueType": "msg",
+    "x": 860,
+    "y": 460,
+    "wires": [
+      []
+    ]
+  },
+  {
+    "id": "d4e81a70c2b3956f",
+    "type": "function",
+    "z": "e957afae9c5319c9",
+    "name": "Store Outside Weather",
+    "func": "function asObject(payload) {\n    if (typeof payload === \"string\") {\n        try {\n            payload = JSON.parse(payload);\n        } catch (err) {\n            return null;\n        }\n    }\n    return payload && typeof payload === \"object\" ? payload : null;\n}\nfunction finite(value) {\n    if (value === null || value === undefined || value === \"\") {\n        return null;\n    }\n    var n = typeof value === \"number\" ? value : parseFloat(value);\n    return Number.isFinite(n) ? n : null;\n}\nfunction stationAltitudeFt() {\n    var value = env.get(\"STATION_ALTITUDE_FT\");\n    var n = (typeof value === \"number\") ? value : parseFloat(value);\n    return Number.isFinite(n) ? n : 789.3;\n}\nfunction envNum(name, fallback) {\n    var value = env.get(name);\n    var n = (typeof value === \"number\") ? value : parseFloat(value);\n    return Number.isFinite(n) ? n : fallback;\n}\n\nvar weather = asObject(msg.payload);\nif (!weather) {\n    node.warn(\"outside weather payload is missing\");\n    return null;\n}\n\nvar temperature = finite(weather.temperature_f);\nvar humidity = finite(weather.humidity);\nvar surfaceHpa = finite(weather.surface_pressure_hpa);\nvar mslHpa = finite(weather.pressure_hpa);\nvar altitude = stationAltitudeFt();\nglobal.set(\"alt\", altitude);\nvar hPaDelta = (altitude / 50 * 0.06) * 33.8638866667;\n// public.weatherdata.pressure is station hPa. Restore adds the altitude\n// correction for the sea-level Pressure gauge, matching the sensor insert path.\nvar pressureHpa = surfaceHpa;\nif (pressureHpa === null && mslHpa !== null) {\n    pressureHpa = mslHpa - hPaDelta;\n}\nif (temperature === null && humidity === null && pressureHpa === null) {\n    node.warn(\"outside weather payload has no persistable readings\");\n    return null;\n}\n\nmsg.query = {\n    text: \"insert into public.weatherdata (altitude, pressure, temperature, humidity, lat, lng) values ($1, $2, $3, $4, $5, $6)\",\n    values: [\n        altitude,\n        pressureHpa === null ? null : parseFloat(pressureHpa.toFixed(2)),\n        temperature,\n        humidity,\n        envNum(\"WEATHER_LAT\", 29.56),\n        envNum(\"WEATHER_LON\", -98.23)\n    ]\n};\nreturn msg;",
+    "outputs": 1,
+    "noerr": 0,
+    "initialize": "",
+    "finalize": "",
+    "libs": [],
+    "x": 1140,
+    "y": 1500,
+    "wires": [
+      [
+        "d573406aaa5189d4"
+      ]
+    ]
+  },
+  {
+    "id": "e5f92b81d3c40670",
+    "type": "function",
+    "z": "e957afae9c5319c9",
+    "name": "Apply Outside Weather",
+    "func": "function asObject(payload) {\n    if (typeof payload === \"string\") {\n        try {\n            payload = JSON.parse(payload);\n        } catch (err) {\n            return null;\n        }\n    }\n    return payload && typeof payload === \"object\" ? payload : null;\n}\nfunction finite(value) {\n    if (value === null || value === undefined || value === \"\") {\n        return null;\n    }\n    var n = typeof value === \"number\" ? value : parseFloat(value);\n    return Number.isFinite(n) ? n : null;\n}\nfunction stationAltitudeFt() {\n    var value = env.get(\"STATION_ALTITUDE_FT\");\n    var n = (typeof value === \"number\") ? value : parseFloat(value);\n    return Number.isFinite(n) ? n : 789.3;\n}\nfunction clone() {\n    return RED.util.cloneMessage(msg);\n}\n\nvar weather = asObject(msg.payload);\nif (!weather) {\n    return null;\n}\n\nif (global.get(\"Toggle_units\") !== true && global.get(\"Toggle_units\") !== false) {\n    global.set(\"Toggle_units\", false);\n}\n\nvar altitude = stationAltitudeFt();\nglobal.set(\"alt\", altitude);\nvar hPA_to_inHG = 0.02952998307;\nvar inHG_to_hPa = 33.8638866667;\nvar hPaDelta = (altitude / 50 * 0.06) * inHG_to_hPa;\n\nvar temperature = finite(weather.temperature_f);\nvar humidity = finite(weather.humidity);\nvar mslHpa = finite(weather.pressure_hpa);\nvar surfaceHpa = finite(weather.surface_pressure_hpa);\nif (mslHpa === null && surfaceHpa !== null) {\n    mslHpa = surfaceHpa + hPaDelta;\n}\nif (surfaceHpa === null && mslHpa !== null) {\n    surfaceHpa = mslHpa - hPaDelta;\n}\n\nif (temperature !== null) {\n    global.set(\"temperature\", parseFloat(temperature.toFixed(1)));\n}\nif (humidity !== null) {\n    global.set(\"humidity\", parseFloat(humidity.toFixed(2)));\n}\n\nvar unit_text = \"inHg\";\nvar control = { min: 25, max: 35 };\nvar pressure = surfaceHpa;\nvar adj_pressure = mslHpa;\nif (global.get(\"Toggle_units\") == true) {\n    unit_text = \"hPa\";\n    control = { min: 800, max: 1200 };\n} else {\n    if (pressure !== null) {\n        pressure = pressure * hPA_to_inHG;\n    }\n    if (adj_pressure !== null) {\n        adj_pressure = adj_pressure * hPA_to_inHG;\n    }\n}\nif (pressure !== null) {\n    global.set(\"pressure\", parseFloat(pressure.toFixed(2)));\n}\nif (adj_pressure !== null) {\n    global.set(\"adj_pressure\", parseFloat(adj_pressure.toFixed(2)));\n}\nglobal.set(\"ui_control\", control);\n\nvar stamp = weather.updated || \"\";\nvar skipCharts = stamp !== \"\" && global.get(\"outside_chart_stamp\") === stamp;\nif (stamp !== \"\") {\n    global.set(\"outside_chart_stamp\", stamp);\n}\n\nvar tempMsg = null;\nif (temperature !== null) {\n    tempMsg = clone();\n    tempMsg.payload = { temperature: global.get(\"temperature\") };\n    tempMsg.ui_update = { min: -10, max: 110, units: \"°F\", suffix: \"°F\" };\n}\nvar humGaugeMsg = null;\nif (humidity !== null) {\n    humGaugeMsg = clone();\n    humGaugeMsg.payload = global.get(\"humidity\");\n    humGaugeMsg.ui_update = { min: 0, max: 100, units: \"%\", suffix: \"%\" };\n}\nvar pressureMsg = null;\nif (adj_pressure !== null) {\n    pressureMsg = clone();\n    pressureMsg.payload = {\n        pressure: global.get(\"pressure\"),\n        adj_pressure: global.get(\"adj_pressure\"),\n        temperature: global.get(\"temperature\"),\n        humidity: global.get(\"humidity\"),\n        unit_text: unit_text\n    };\n    pressureMsg.ui_control = control;\n    pressureMsg.ui_update = {\n        min: control.min,\n        max: control.max,\n        label: \"Pressure \" + pressureMsg.payload.pressure + \" \" + unit_text,\n        units: \"(Normalized to Sea Level) \" + unit_text\n    };\n}\nvar humTextMsg = null;\nif (humidity !== null) {\n    humTextMsg = clone();\n    humTextMsg.payload = { humidity: global.get(\"humidity\") };\n}\nvar updatedMsg = clone();\nupdatedMsg.payload = weather.updated || new Date().toLocaleString();\n\nvar chartMsg = skipCharts ? null : clone();\nreturn [\n    tempMsg,\n    humGaugeMsg,\n    pressureMsg,\n    chartMsg,\n    chartMsg,\n    humTextMsg,\n    updatedMsg,\n    chartMsg\n];",
+    "outputs": 8,
+    "noerr": 0,
+    "initialize": "",
+    "finalize": "",
+    "libs": [],
+    "x": 700,
+    "y": 1720,
+    "wires": [
+      [
+        "4156c212eb25e8c4"
+      ],
+      [
+        "f60a3c92e4d51781"
+      ],
+      [
+        "cbb4ba7e0f920e45"
+      ],
+      [
+        "1e834a014ba7b585"
+      ],
+      [
+        "ed9ca4a309ecda01"
+      ],
+      [
+        "9217f241bcbdca5a"
+      ],
+      [
+        "41ac8a0831d2dbc0"
+      ],
+      [
+        "367c5321a1bf6671"
+      ]
+    ]
+  },
+  {
+    "id": "b82c5e14a6f73903",
+    "type": "inject",
+    "z": "e957afae9c5319c9",
+    "name": "Restore Latest Gauges On Start",
+    "props": [
+      {
+        "p": "query",
+        "v": "select t.temperature, extract(epoch from t.timelog) * 1000 as temperature_ts, h.humidity, extract(epoch from h.timelog) * 1000 as humidity_ts, p.pressure, extract(epoch from p.timelog) * 1000 as pressure_ts, ih.indoor_humidity, extract(epoch from ih.timelog) * 1000 as indoor_humidity_ts, hall.indoor_temp_hallway, extract(epoch from hall.timelog) * 1000 as indoor_temp_hallway_ts, mf.indoor_temp_main_floor, extract(epoch from mf.timelog) * 1000 as indoor_temp_main_floor_ts, br.indoor_temp_bedroom, extract(epoch from br.timelog) * 1000 as indoor_temp_bedroom_ts from (select 1) as seed left join lateral (select temperature, timelog from public.weatherdata where temperature is not null order by timelog desc limit 1) t on true left join lateral (select humidity, timelog from public.weatherdata where humidity is not null order by timelog desc limit 1) h on true left join lateral (select pressure, timelog from public.weatherdata where pressure is not null order by timelog desc limit 1) p on true left join lateral (select indoor_humidity, timelog from public.weatherdata where indoor_humidity is not null order by timelog desc limit 1) ih on true left join lateral (select indoor_temp_hallway, timelog from public.weatherdata where indoor_temp_hallway is not null order by timelog desc limit 1) hall on true left join lateral (select indoor_temp_main_floor, timelog from public.weatherdata where indoor_temp_main_floor is not null order by timelog desc limit 1) mf on true left join lateral (select indoor_temp_bedroom, timelog from public.weatherdata where indoor_temp_bedroom is not null order by timelog desc limit 1) br on true",
+        "vt": "str"
+      },
+      {
+        "p": "topic",
+        "vt": "str"
+      }
+    ],
+    "repeat": "",
+    "crontab": "",
+    "once": true,
+    "onceDelay": 2.5,
+    "topic": "Restore",
+    "x": 200,
+    "y": 1220,
+    "wires": [
+      [
+        "c93d6f25b7084a14"
+      ]
+    ]
+  },
+  {
+    "id": "c93d6f25b7084a14",
+    "type": "digitaloak-postgresql-query",
+    "z": "e957afae9c5319c9",
+    "name": "Restore Gauges Query",
+    "server": "b6d92e0a600e272b",
+    "inputs": 1,
+    "outputs": 1,
+    "x": 500,
+    "y": 1220,
+    "wires": [
+      [
+        "c7a91e4b20d5386f"
       ]
     ]
   }
