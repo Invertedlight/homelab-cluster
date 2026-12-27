@@ -1,0 +1,11 @@
+# Pairing keys stay on this claim. They are never written to Git.
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: ecobee-homekit-pairing
+spec:
+  accessModes: [ReadWriteOnce]
+  storageClassName: local-path-workers
+  resources:
+    requests:
+      storage: 1Gi

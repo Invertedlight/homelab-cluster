@@ -1,0 +1,17 @@
+# Staging-only LAN HomeKit collector for the Ecobee thermostat and room
+# sensors. Production apps/skynet does not list this directory.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: ecobee-homekit
+resources:
+  - namespace.yaml
+  - pvc.yaml
+  - deployment.yaml
+configMapGenerator:
+  - name: ecobee-homekit-script
+    files:
+      - collector.py
+      - requirements.txt
+images:
+  - name: python
+    newTag: "3.13-slim"
