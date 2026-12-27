@@ -29,11 +29,21 @@ jobs:
       # tools at a cluster. kustomize build and kubeconform do not need one.
       KUBECONFIG: /dev/null
       KUBERNETES_SERVICE_HOST: ""
+      # Local schema registries plus kubeconform's HTTP cache. actions/cache
+      # restores this directory so later runs do not re-fetch schemas from
+      # raw.githubusercontent.com.
+      KUBECONFORM_CACHE: ${{ runner.temp }}/kubeconform-schemas
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+
+      - name: Restore kubeconform schema cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/kubeconform-schemas
+          key: kubeconform-schemas-${{ runner.os }}-kubeconform-0.8.0-k8s-1.36.3-crds-49729e49e8f062933e3716a26540d41b0cd0856c-v2
 
       - name: Install pinned tools
         run: |
