@@ -1,4 +1,4 @@
-// Validates the vm-staging Dashboard 2.0 weather flow and palette.
+// Validates the Dashboard 2.0 weather flow and palette.
 "use strict";
 
 const fs = require("fs");
@@ -181,5 +181,5 @@ if (deps["node-red-dashboard"] || deps["node-red-contrib-ui-led"]) {
   fail("deprecated dashboard packages are still listed");
 }
 
-ok("staging weather flow is Dashboard 2.0, view-only, and the palette matches");
+ok("weather flow is Dashboard 2.0, view-only, and the palette matches");
 console.log("weather flow checks passed");

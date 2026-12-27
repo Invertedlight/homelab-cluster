@@ -4,7 +4,7 @@
     "type": "tab",
     "label": "Flow 1",
     "disabled": false,
-    "info": "Weather Data on /ui is public and view-only. inHg and hPa are editor injects. Dashboard controls accept input only after the admin HTTP login.",
+    "info": "Weather Data on /ui is public and view-only on FlowFuse Dashboard 2.0. inHg and hPa are editor injects. Dashboard controls accept input only after the admin HTTP login.",
     "env": []
   },
   {
@@ -52,161 +52,141 @@
   },
   {
     "id": "628ef8144d99a970",
-    "type": "ui_tab",
+    "type": "ui-page",
     "name": "Weather Data",
+    "ui": "9e04b297fd721364",
+    "path": "/weather",
     "icon": "dashboard",
-    "disabled": false,
-    "hidden": false
+    "layout": "grid",
+    "theme": "097479d2a7e4e001",
+    "breakpoints": [
+      {
+        "name": "Default",
+        "px": 0,
+        "cols": 3
+      },
+      {
+        "name": "Tablet",
+        "px": 576,
+        "cols": 6
+      },
+      {
+        "name": "Small Desktop",
+        "px": 768,
+        "cols": 9
+      },
+      {
+        "name": "Desktop",
+        "px": 1024,
+        "cols": 12
+      }
+    ],
+    "order": 1,
+    "className": "",
+    "visible": true,
+    "disabled": false
   },
   {
     "id": "9e04b297fd721364",
-    "type": "ui_base",
-    "theme": {
-      "name": "theme-dark",
-      "lightTheme": {
-        "default": "#0094CE",
-        "baseColor": "#0094CE",
-        "baseFont": "Century Gothic,CenturyGothic,AppleGothic,sans-serif",
-        "edited": true,
-        "reset": false
-      },
-      "darkTheme": {
-        "default": "#097479",
-        "baseColor": "#097479",
-        "baseFont": "-apple-system,BlinkMacSystemFont,Segoe UI,Roboto,Oxygen-Sans,Ubuntu,Cantarell,Helvetica Neue,sans-serif",
-        "edited": true,
-        "reset": false
-      },
-      "customTheme": {
-        "name": "Default Theme 1",
-        "default": "#4B7930",
-        "baseColor": "#ece50e",
-        "baseFont": "Arial Black,Arial Black,Gadget,sans-serif",
-        "reset": false
-      },
-      "themeState": {
-        "base-color": {
-          "default": "#097479",
-          "value": "#097479",
-          "edited": true
-        },
-        "page-titlebar-backgroundColor": {
-          "value": "#097479",
-          "edited": false
-        },
-        "page-backgroundColor": {
-          "value": "#111111",
-          "edited": false
-        },
-        "page-sidebar-backgroundColor": {
-          "value": "#333333",
-          "edited": false
-        },
-        "group-textColor": {
-          "value": "#0eb8c0",
-          "edited": false
-        },
-        "group-borderColor": {
-          "value": "#555555",
-          "edited": false
-        },
-        "group-backgroundColor": {
-          "value": "#333333",
-          "edited": false
-        },
-        "widget-textColor": {
-          "value": "#eeeeee",
-          "edited": false
-        },
-        "widget-backgroundColor": {
-          "value": "#097479",
-          "edited": false
-        },
-        "widget-borderColor": {
-          "value": "#333333",
-          "edited": false
-        },
-        "base-font": {
-          "value": "-apple-system,BlinkMacSystemFont,Segoe UI,Roboto,Oxygen-Sans,Ubuntu,Cantarell,Helvetica Neue,sans-serif"
-        }
-      },
-      "angularTheme": {
-        "primary": "indigo",
-        "accents": "blue",
-        "warn": "red",
-        "background": "grey",
-        "palette": "light"
-      }
+    "type": "ui-base",
+    "name": "Node-RED Dashboard",
+    "path": "/ui",
+    "appIcon": "",
+    "includeClientData": true,
+    "acceptsClientConfig": [
+      "ui-notification",
+      "ui-control"
+    ],
+    "showPathInSidebar": false,
+    "headerContent": "page",
+    "navigationStyle": "none",
+    "titleBarStyle": "default",
+    "showReconnectNotification": true,
+    "notificationDisplayTime": 1,
+    "showDisconnectNotification": true,
+    "allowInstall": false,
+    "allowDebugView": false
+  },
+  {
+    "id": "097479d2a7e4e001",
+    "type": "ui-theme",
+    "name": "Weather Dark",
+    "colors": {
+      "surface": "#333333",
+      "primary": "#097479",
+      "bgPage": "#111111",
+      "groupBg": "#333333",
+      "groupOutline": "#555555"
     },
-    "site": {
-      "name": "Node-RED Dashboard",
-      "hideToolbar": "true",
-      "allowSwipe": "false",
-      "lockMenu": "false",
-      "allowTempTheme": "false",
-      "dateFormat": "DD/MM/YYYY",
-      "sizes": {
-        "sx": 48,
-        "sy": 12,
-        "gx": 6,
-        "gy": 6,
-        "cx": 6,
-        "cy": 6,
-        "px": 0,
-        "py": 0
-      }
+    "sizes": {
+      "density": "default",
+      "pagePadding": "12px",
+      "groupGap": "12px",
+      "groupBorderRadius": "4px",
+      "widgetGap": "12px"
     }
   },
   {
     "id": "6dd2fb88d99ba040",
-    "type": "ui_group",
+    "type": "ui-group",
     "name": "Weather Data",
-    "tab": "628ef8144d99a970",
+    "page": "628ef8144d99a970",
+    "width": 12,
+    "height": 1,
     "order": 1,
-    "disp": true,
-    "width": 20,
-    "collapse": false,
-    "className": ""
+    "showTitle": true,
+    "className": "",
+    "visible": true,
+    "disabled": false,
+    "groupType": "default"
   },
   {
     "id": "3cf0ddc0fadcaba8",
-    "type": "ui_spacer",
+    "type": "ui-spacer",
     "z": "e957afae9c5319c9",
-    "name": "spacer",
     "group": "6dd2fb88d99ba040",
+    "name": "spacer",
+    "tooltip": "",
     "order": 7,
-    "width": 8,
-    "height": 1
+    "width": 5,
+    "height": 1,
+    "className": ""
   },
   {
     "id": "9a304351a2553950",
-    "type": "ui_spacer",
+    "type": "ui-spacer",
     "z": "e957afae9c5319c9",
-    "name": "spacer",
     "group": "6dd2fb88d99ba040",
+    "name": "spacer",
+    "tooltip": "",
     "order": 9,
-    "width": 8,
-    "height": 1
+    "width": 5,
+    "height": 1,
+    "className": ""
   },
   {
     "id": "85b28b4eff423005",
-    "type": "ui_spacer",
+    "type": "ui-spacer",
     "z": "e957afae9c5319c9",
-    "name": "spacer",
     "group": "6dd2fb88d99ba040",
+    "name": "spacer",
+    "tooltip": "",
     "order": 13,
     "width": 1,
-    "height": 1
+    "height": 1,
+    "className": ""
   },
   {
     "id": "5c36f86b5bc02fe4",
-    "type": "ui_spacer",
+    "type": "ui-spacer",
     "z": "e957afae9c5319c9",
-    "name": "spacer",
     "group": "6dd2fb88d99ba040",
+    "name": "spacer",
+    "tooltip": "",
     "order": 15,
-    "width": 2,
-    "height": 1
+    "width": 1,
+    "height": 1,
+    "className": ""
   },
   {
     "id": "1d1706423033665c",
@@ -562,51 +542,76 @@
   },
   {
     "id": "cbb4ba7e0f920e45",
-    "type": "ui_gauge",
+    "type": "ui-gauge",
     "z": "e957afae9c5319c9",
     "name": "",
     "group": "6dd2fb88d99ba040",
     "order": 4,
-    "width": 10,
-    "height": 10,
-    "gtype": "gage",
-    "title": "Barometric Pressure {{msg.payload.pressure}} {{msg.payload.unit_text}}",
-    "label": "(Normalized to Sea Level) {{msg.payload.unit_text}}",
-    "format": "{{msg.payload.adj_pressure}} ",
-    "min": "20",
-    "max": "40",
-    "colors": [
-      "#ff0000",
-      "#26fa09",
-      "#ffff00"
+    "width": 6,
+    "height": 6,
+    "gtype": "gauge-34",
+    "gstyle": "needle",
+    "title": "Barometric Pressure",
+    "units": "(Normalized to Sea Level)",
+    "prefix": "",
+    "suffix": "",
+    "segments": [
+      {
+        "from": 20,
+        "color": "#ff0000",
+        "text": "",
+        "textType": "label"
+      },
+      {
+        "from": 28,
+        "color": "#26fa09",
+        "text": "",
+        "textType": "label"
+      },
+      {
+        "from": 34,
+        "color": "#ffff00",
+        "text": "",
+        "textType": "label"
+      }
     ],
-    "seg1": "",
-    "seg2": "",
-    "diff": true,
+    "min": 20,
+    "max": 40,
+    "sizeThickness": 16,
+    "sizeGap": 4,
+    "sizeKeyThickness": 8,
+    "styleRounded": true,
+    "styleGlow": false,
     "className": "",
+    "value": "payload.adj_pressure",
+    "valueType": "msg",
     "x": 990,
     "y": 460,
-    "wires": [],
-    "inputLabels": [
-      "Pressure hPa"
+    "wires": [
+      []
     ]
   },
   {
     "id": "2f9188f163801664",
-    "type": "ui_text",
+    "type": "ui-text",
     "z": "e957afae9c5319c9",
     "group": "6dd2fb88d99ba040",
     "order": 1,
-    "width": 10,
+    "width": 6,
     "height": 3,
     "name": "",
     "label": "Altitude",
-    "format": "{{msg.payload}} ft",
     "layout": "row-center",
+    "style": true,
+    "font": "",
+    "fontSize": 32,
+    "color": "#eeeeee",
     "className": "Big_Heading",
     "x": 600,
     "y": 380,
-    "wires": []
+    "wires": [],
+    "value": "$string(payload) & ' ft'",
+    "valueType": "jsonata"
   },
   {
     "id": "7ebea0f35d88142f",
@@ -647,27 +652,32 @@
   },
   {
     "id": "9217f241bcbdca5a",
-    "type": "ui_text",
+    "type": "ui-text",
     "z": "e957afae9c5319c9",
     "group": "6dd2fb88d99ba040",
     "order": 2,
-    "width": 10,
+    "width": 6,
     "height": 3,
     "name": "",
     "label": "Humidity",
-    "format": "{{msg.payload.humidity}} %",
     "layout": "row-center",
+    "style": true,
+    "font": "",
+    "fontSize": 32,
+    "color": "#eeeeee",
     "className": "Big_Heading",
     "x": 460,
     "y": 340,
-    "wires": []
+    "wires": [],
+    "value": "$string(payload.humidity) & ' %'",
+    "valueType": "jsonata"
   },
   {
     "id": "433a5c43e967832e",
     "type": "function",
     "z": "e957afae9c5319c9",
     "name": "function 4",
-    "func": "\nvar pressure = global.get(\"pressure\");\nvar adj_pressure = global.get(\"adj_pressure\");\nvar temperature = global.get(\"temperature\");\nvar humidity = global.get(\"humidity\");\nvar altitude = global.get(\"alt\");\nvar unit_text = \"hPa\";\nvar ui_control = global.get(\"ui_control\");\nvar msg = msg;\nmsg.payload = {};\n// Normalize adjust hPA to altitude reading, limit decimal places\n//var adj_pressure = pressure + hPa_delta;\n\nif (context.global.get(\"Toggle_units\") == true){\n    unit_text = \"hPa\";\n}\nelse {\n    unit_text = \"inHg\";\n}\n// set msg pressure and adj_pressure\nmsg.payload.pressure = parseFloat(pressure.toFixed(2));\nmsg.payload.adj_pressure = parseFloat(adj_pressure.toFixed(2));\nmsg.payload.temperature = temperature;\nmsg.payload.humidity = humidity;\nmsg.payload.unit_text = unit_text;\nmsg.ui_control = ui_control;\n\nreturn msg;",
+    "func": "\nvar pressure = global.get(\"pressure\");\nvar adj_pressure = global.get(\"adj_pressure\");\nvar temperature = global.get(\"temperature\");\nvar humidity = global.get(\"humidity\");\nvar altitude = global.get(\"alt\");\nvar unit_text = \"hPa\";\nvar ui_control = global.get(\"ui_control\");\nvar msg = msg;\nmsg.payload = {};\n// Normalize adjust hPA to altitude reading, limit decimal places\n//var adj_pressure = pressure + hPa_delta;\n\nif (context.global.get(\"Toggle_units\") == true){\n    unit_text = \"hPa\";\n}\nelse {\n    unit_text = \"inHg\";\n}\n// set msg pressure and adj_pressure\nmsg.payload.pressure = parseFloat(pressure.toFixed(2));\nmsg.payload.adj_pressure = parseFloat(adj_pressure.toFixed(2));\nmsg.payload.temperature = temperature;\nmsg.payload.humidity = humidity;\nmsg.payload.unit_text = unit_text;\nmsg.ui_control = ui_control;\nmsg.ui_update = {\n    min: ui_control && ui_control.min,\n    max: ui_control && ui_control.max,\n    label: \"Barometric Pressure \" + msg.payload.pressure + \" \" + unit_text,\n    units: \"(Normalized to Sea Level) \" + unit_text\n};\n\nreturn msg;",
     "outputs": 1,
     "noerr": 0,
     "initialize": "",
@@ -730,20 +740,25 @@
   },
   {
     "id": "6372b6a956407d0a",
-    "type": "ui_text",
+    "type": "ui-text",
     "z": "e957afae9c5319c9",
     "group": "6dd2fb88d99ba040",
     "order": 14,
-    "width": 17,
+    "width": 10,
     "height": 1,
     "name": "",
     "label": "",
-    "format": "{{msg.payload}}",
     "layout": "row-center",
+    "style": true,
+    "font": "",
+    "fontSize": 24,
+    "color": "#eeeeee",
     "className": "Med_Heading",
     "x": 490,
     "y": 1040,
-    "wires": []
+    "wires": [],
+    "value": "payload",
+    "valueType": "msg"
   },
   {
     "id": "0c47aafe8fcbd957",
@@ -1073,28 +1088,34 @@
   },
   {
     "id": "32b70472627c1f89",
-    "type": "ui_chart",
+    "type": "ui-chart",
     "z": "e957afae9c5319c9",
-    "name": "",
     "group": "6dd2fb88d99ba040",
-    "order": 11,
-    "width": 20,
-    "height": 11,
+    "name": "",
     "label": "Pressure",
+    "order": 11,
     "chartType": "line",
-    "legend": "false",
-    "xformat": "M/D - HH:mm:ss",
-    "interpolate": "bezier",
-    "nodata": "",
-    "dot": false,
+    "category": "topic",
+    "categoryType": "msg",
+    "xAxisLabel": "",
+    "xAxisProperty": "",
+    "xAxisPropertyType": "timestamp",
+    "xAxisType": "time",
+    "xAxisFormat": "{M}/{d} - {HH}:{mm}:{ss}",
+    "xAxisFormatType": "custom",
+    "yAxisLabel": "",
+    "yAxisProperty": "payload",
+    "yAxisPropertyType": "msg",
     "ymin": "",
     "ymax": "",
-    "removeOlder": "4",
-    "removeOlderPoints": "",
+    "action": "append",
+    "stackSeries": false,
+    "pointShape": "circle",
+    "pointRadius": 0,
+    "showLegend": false,
+    "removeOlder": 4,
     "removeOlderUnit": "86400",
-    "cutout": 0,
-    "useOneColor": false,
-    "useUTC": false,
+    "removeOlderPoints": "",
     "colors": [
       "#ff3a2f",
       "#aec7e8",
@@ -1106,9 +1127,18 @@
       "#9467bd",
       "#c5b0d5"
     ],
-    "outputs": 1,
-    "useDifferentColor": false,
+    "textColor": [
+      "#eeeeee"
+    ],
+    "textColorDefault": true,
+    "gridColor": [
+      "#555555"
+    ],
+    "gridColorDefault": true,
+    "width": 12,
+    "height": 8,
     "className": "",
+    "interpolation": "smooth",
     "x": 980,
     "y": 640,
     "wires": [
@@ -1117,28 +1147,34 @@
   },
   {
     "id": "90ba46d7d4d368e5",
-    "type": "ui_chart",
+    "type": "ui-chart",
     "z": "e957afae9c5319c9",
-    "name": "",
     "group": "6dd2fb88d99ba040",
-    "order": 12,
-    "width": 20,
-    "height": 11,
+    "name": "",
     "label": "Humidity",
+    "order": 12,
     "chartType": "line",
-    "legend": "false",
-    "xformat": "M/D - HH:mm:ss",
-    "interpolate": "bezier",
-    "nodata": "",
-    "dot": false,
+    "category": "topic",
+    "categoryType": "msg",
+    "xAxisLabel": "",
+    "xAxisProperty": "",
+    "xAxisPropertyType": "timestamp",
+    "xAxisType": "time",
+    "xAxisFormat": "{M}/{d} - {HH}:{mm}:{ss}",
+    "xAxisFormatType": "custom",
+    "yAxisLabel": "",
+    "yAxisProperty": "payload",
+    "yAxisPropertyType": "msg",
     "ymin": "",
     "ymax": "",
-    "removeOlder": "4",
-    "removeOlderPoints": "",
+    "action": "append",
+    "stackSeries": false,
+    "pointShape": "circle",
+    "pointRadius": 0,
+    "showLegend": false,
+    "removeOlder": 4,
     "removeOlderUnit": "86400",
-    "cutout": 0,
-    "useOneColor": false,
-    "useUTC": false,
+    "removeOlderPoints": "",
     "colors": [
       "#1f77b4",
       "#aec7e8",
@@ -1150,9 +1186,18 @@
       "#9467bd",
       "#c5b0d5"
     ],
-    "outputs": 1,
-    "useDifferentColor": false,
+    "textColor": [
+      "#eeeeee"
+    ],
+    "textColorDefault": true,
+    "gridColor": [
+      "#555555"
+    ],
+    "gridColorDefault": true,
+    "width": 12,
+    "height": 8,
     "className": "",
+    "interpolation": "smooth",
     "x": 980,
     "y": 720,
     "wires": [
@@ -1161,31 +1206,54 @@
   },
   {
     "id": "4156c212eb25e8c4",
-    "type": "ui_gauge",
+    "type": "ui-gauge",
     "z": "e957afae9c5319c9",
     "name": "",
     "group": "6dd2fb88d99ba040",
     "order": 3,
-    "width": 10,
-    "height": 10,
-    "gtype": "gage",
-    "title": "Temperature {{msg.payload.temperature}}\u00b0F",
-    "label": "\u00b0F",
-    "format": "{{msg.payload.temperature}}\u00b0F",
-    "min": "-10",
-    "max": "110",
-    "colors": [
-      "#1dcdff",
-      "#00ff00",
-      "#ff0000"
+    "width": 6,
+    "height": 6,
+    "gtype": "gauge-34",
+    "gstyle": "needle",
+    "title": "Temperature",
+    "units": "°F",
+    "prefix": "",
+    "suffix": "°F",
+    "segments": [
+      {
+        "from": -10,
+        "color": "#1dcdff",
+        "text": "",
+        "textType": "label"
+      },
+      {
+        "from": 65,
+        "color": "#00ff00",
+        "text": "",
+        "textType": "label"
+      },
+      {
+        "from": 85,
+        "color": "#ff0000",
+        "text": "",
+        "textType": "label"
+      }
     ],
-    "seg1": "65",
-    "seg2": "85",
-    "diff": false,
+    "min": -10,
+    "max": 110,
+    "sizeThickness": 16,
+    "sizeGap": 4,
+    "sizeKeyThickness": 8,
+    "styleRounded": true,
+    "styleGlow": false,
     "className": "",
+    "value": "payload.temperature",
+    "valueType": "msg",
     "x": 530,
     "y": 460,
-    "wires": []
+    "wires": [
+      []
+    ]
   },
   {
     "id": "1e834a014ba7b585",
@@ -1208,28 +1276,34 @@
   },
   {
     "id": "109c0ed6bd3eb8b9",
-    "type": "ui_chart",
+    "type": "ui-chart",
     "z": "e957afae9c5319c9",
-    "name": "",
     "group": "6dd2fb88d99ba040",
-    "order": 10,
-    "width": 20,
-    "height": 11,
+    "name": "",
     "label": "Temperature",
+    "order": 10,
     "chartType": "line",
-    "legend": "false",
-    "xformat": "M/D - HH:mm:ss",
-    "interpolate": "bezier",
-    "nodata": "",
-    "dot": false,
+    "category": "topic",
+    "categoryType": "msg",
+    "xAxisLabel": "",
+    "xAxisProperty": "",
+    "xAxisPropertyType": "timestamp",
+    "xAxisType": "time",
+    "xAxisFormat": "{M}/{d} - {HH}:{mm}:{ss}",
+    "xAxisFormatType": "custom",
+    "yAxisLabel": "",
+    "yAxisProperty": "payload",
+    "yAxisPropertyType": "msg",
     "ymin": "",
     "ymax": "",
-    "removeOlder": "4",
-    "removeOlderPoints": "",
+    "action": "append",
+    "stackSeries": false,
+    "pointShape": "circle",
+    "pointRadius": 0,
+    "showLegend": false,
+    "removeOlder": 4,
     "removeOlderUnit": "86400",
-    "cutout": 0,
-    "useOneColor": false,
-    "useUTC": false,
+    "removeOlderPoints": "",
     "colors": [
       "#1f77b4",
       "#aec7e8",
@@ -1241,9 +1315,18 @@
       "#9467bd",
       "#c5b0d5"
     ],
-    "outputs": 1,
-    "useDifferentColor": false,
+    "textColor": [
+      "#eeeeee"
+    ],
+    "textColorDefault": true,
+    "gridColor": [
+      "#555555"
+    ],
+    "gridColorDefault": true,
+    "width": 12,
+    "height": 8,
     "className": "",
+    "interpolation": "smooth",
     "x": 990,
     "y": 600,
     "wires": [
@@ -1255,7 +1338,7 @@
     "type": "function",
     "z": "e957afae9c5319c9",
     "name": "function 8",
-    "func": "var temp = global.get(\"temperature\");\nmsg.payload.temperature = temp;\nmsg.ui_control = {\"min\":-10, \"max\": 110};\nreturn msg;",
+    "func": "var temp = global.get(\"temperature\");\nmsg.payload.temperature = temp;\nmsg.ui_control = {\"min\":-10, \"max\": 110};\nmsg.ui_update = {\"min\":-10, \"max\": 110, \"units\": \"°F\", \"suffix\": \"°F\"};\nreturn msg;",
     "outputs": 1,
     "noerr": 0,
     "initialize": "",
@@ -1300,34 +1383,27 @@
   },
   {
     "id": "ef350cbe64eac9f8",
-    "type": "ui_led",
+    "type": "ui-template",
     "z": "e957afae9c5319c9",
-    "order": 5,
     "group": "6dd2fb88d99ba040",
-    "width": 1,
+    "page": "",
+    "ui": "",
+    "name": "Weather status",
+    "order": 5,
+    "width": 2,
     "height": 2,
-    "label": "",
-    "labelPlacement": "left",
-    "labelAlignment": "center",
-    "colorForValue": [
-      {
-        "color": "#ff0000",
-        "value": "false",
-        "valueType": "bool"
-      },
-      {
-        "color": "#008000",
-        "value": "true",
-        "valueType": "bool"
-      }
-    ],
-    "allowColorForValueInMessage": false,
-    "shape": "circle",
-    "showGlow": false,
-    "name": "",
+    "head": "",
+    "format": "<template>\n  <div class=\"weather-status\">\n    <span class=\"weather-led\" :class=\"ledClass\"></span>\n    <span class=\"weather-status-label\">{{ statusText }}</span>\n  </div>\n</template>\n<script>\nexport default {\n  computed: {\n    online: function () {\n      const value = this.msg && this.msg.payload;\n      return value === true || value === \"true\" || value === 1 || value === \"1\";\n    },\n    ledClass: function () {\n      return this.online ? \"on\" : \"off\";\n    },\n    statusText: function () {\n      return this.online ? \"Online\" : \"Offline\";\n    }\n  }\n}\n</script>\n",
+    "storeOutMessages": true,
+    "passthru": true,
+    "resendOnRefresh": true,
+    "templateScope": "local",
+    "className": "",
     "x": 530,
     "y": 160,
-    "wires": []
+    "wires": [
+      []
+    ]
   },
   {
     "id": "7c471a09c60fb7d9",
@@ -1370,20 +1446,25 @@
   },
   {
     "id": "41ac8a0831d2dbc0",
-    "type": "ui_text",
+    "type": "ui-text",
     "z": "e957afae9c5319c9",
     "group": "6dd2fb88d99ba040",
     "order": 6,
-    "width": 8,
+    "width": 5,
     "height": 2,
     "name": "",
     "label": "Updated Last: ",
-    "format": "{{msg.payload}}",
     "layout": "row-left",
+    "style": false,
+    "font": "",
+    "fontSize": 16,
+    "color": "#eeeeee",
     "className": "",
     "x": 660,
     "y": 240,
-    "wires": []
+    "wires": [],
+    "value": "payload",
+    "valueType": "msg"
   },
   {
     "id": "6bba062f6d2a0169",
@@ -1406,18 +1487,21 @@
   },
   {
     "id": "c190de61be427174",
-    "type": "ui_template",
+    "type": "ui-template",
     "z": "e957afae9c5319c9",
-    "group": "6dd2fb88d99ba040",
+    "group": "",
+    "page": "",
+    "ui": "9e04b297fd721364",
     "name": "css",
     "order": 15,
     "width": 0,
     "height": 0,
-    "format": "<style>\ndiv.led_84.led_contents, div.led_171.led_contents, div.led_117.led_contents {\n    min-height: 15px;\n    min-width: 15px;\n    width:15px;\n    height:15px;\n}\n\n.Big_Heading , .nr-dashboard-gauge-title {\nfont-size: 3em;\n}\n\n.Med_Heading{\nfont-size: 2.25em;\n}\n</style>",
+    "head": "",
+    "format": ".weather-status {\n  display: flex;\n  align-items: center;\n  gap: 8px;\n  min-height: 32px;\n}\n.weather-led {\n  display: inline-block;\n  width: 15px;\n  height: 15px;\n  border-radius: 50%;\n  background: #666666;\n}\n.weather-led.on { background: #008000; }\n.weather-led.off { background: #ff0000; }\n.weather-status-label {\n  color: #eeeeee;\n  font-size: 1.1em;\n}\n.nrdb-ui-text .nrdb-ui-text-value {\n  color: #eeeeee;\n}\n",
     "storeOutMessages": true,
-    "fwdInMessages": true,
+    "passthru": true,
     "resendOnRefresh": true,
-    "templateScope": "local",
+    "templateScope": "site:style",
     "className": "",
     "x": 130,
     "y": 1160,

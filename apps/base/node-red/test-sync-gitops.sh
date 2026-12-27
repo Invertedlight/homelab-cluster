@@ -56,23 +56,23 @@ run_sync() {
   GITOPS_DIR=$gitops DATA_DIR=$data sh "$SCRIPT"
 }
 
-# The committed weather export is the 65-node flow and has no secrets.
+# The committed weather export is the 66-node Dashboard 2.0 flow and has no secrets.
 # The public dashboard has no input widgets. Unit choice is two editor injects.
 node - "$ROOT/flows/weather-flow.json" "$ROOT/palette/package.json" << 'PY'
 const fs = require("fs");
 const flow = JSON.parse(fs.readFileSync(process.argv[2], "utf8"));
-if (!Array.isArray(flow) || flow.length !== 65) {
+if (!Array.isArray(flow) || flow.length !== 66) {
   console.error("weather flow node count " + (Array.isArray(flow) ? flow.length : "not-array"));
   process.exit(1);
 }
 const types = new Set(flow.map((node) => node.type));
-for (const required of ["mqtt-broker", "digitaloak-postgresql-connection-manager", "digitaloak-postgresql-query", "ui_led", "ui_base", "ui_chart", "ui_gauge"]) {
+for (const required of ["mqtt-broker", "digitaloak-postgresql-connection-manager", "digitaloak-postgresql-query", "ui-base", "ui-chart", "ui-gauge", "ui-template"]) {
   if (!types.has(required)) {
     console.error("missing node type " + required);
     process.exit(1);
   }
 }
-const inputWidgets = ["ui_button", "ui_dropdown", "ui_switch", "ui_slider", "ui_numeric", "ui_text_input", "ui_date_picker", "ui_colour_picker", "ui_form"];
+const inputWidgets = ["ui-button", "ui-dropdown", "ui-switch", "ui-slider", "ui-text-input", "ui-form", "ui_button", "ui_dropdown", "ui_switch", "ui_slider", "ui_numeric", "ui_text_input", "ui_date_picker", "ui_colour_picker", "ui_form"];
 for (const node of flow) {
   if (inputWidgets.includes(node.type)) {
     console.error("public flow still has input widget " + node.type + " " + node.id);
@@ -94,15 +94,21 @@ if (!inhg || inhg.payload !== false || inhg.payloadType !== "bool" || inhg.once 
   process.exit(1);
 }
 for (const node of flow) {
-  if (typeof node.type === "string" && node.type.startsWith("ui_") && wiresTo(node, changeId)) {
+  if (typeof node.type === "string" && (node.type.startsWith("ui-") || node.type.startsWith("ui_")) && wiresTo(node, changeId)) {
     console.error("a dashboard node still wires into the unit change: " + node.type);
     process.exit(1);
   }
 }
-const template = flow.find((node) => node.type === "ui_template");
-if (!template || /scope\.send|ng-click|ng-change|ng-submit|socket\.emit/.test(template.format || "")) {
-  console.error("ui_template can send from the browser");
+const templates = flow.filter((node) => node.type === "ui-template");
+if (templates.length === 0) {
+  console.error("ui-template is missing");
   process.exit(1);
+}
+for (const template of templates) {
+  if (/this\.send\s*\(|send\s*\(|widget-send|socket\.emit/.test(template.format || "")) {
+    console.error("ui-template can send from the browser");
+    process.exit(1);
+  }
 }
 const secretKey = /^(password|passwd|secret|token|apikey|api_key|credential|credentialsecret|access_token|refresh_token|authorization)$/i;
 function walk(value, where) {
@@ -126,9 +132,8 @@ function walk(value, where) {
 walk(flow, "$");
 const deps = JSON.parse(fs.readFileSync(process.argv[3], "utf8")).dependencies;
 const expected = {
-  "node-red-dashboard": "~3.6.0",
+  "@flowfuse/node-red-dashboard": "~1.41.0",
   "@digitaloak/node-red-contrib-digitaloak-postgresql": "~0.3.2",
-  "node-red-contrib-ui-led": "~0.4.11",
 };
 const depNames = Object.keys(deps).sort();
 const expectedNames = Object.keys(expected).sort();
@@ -143,7 +148,7 @@ for (const name of expectedNames) {
   }
 }
 PY
-ok "committed weather flow is 65 nodes, view-only, and the palette ranges match"
+ok "committed weather flow is 66 nodes, view-only, and the palette ranges match"
 
 # Range checks follow npm for ~, ^, exact, comparators, and a few other forms the
 # palette file is allowed to contain. Cases that do not satisfy must take the
@@ -223,8 +228,7 @@ cmp -s "$ROOT/flows/weather-flow.json" "$fresh_data/flows.json" || fail "fresh s
 node - "$fresh_data/package.json" << 'PY' || fail "fresh package.json missing palette deps"
 const doc = require(process.argv[2]);
 const deps = doc.dependencies;
-if (deps["node-red-dashboard"] !== "~3.6.0") process.exit(1);
-if (deps["node-red-contrib-ui-led"] !== "~0.4.11") process.exit(1);
+if (deps["@flowfuse/node-red-dashboard"] !== "~1.41.0") process.exit(1);
 if (deps["@digitaloak/node-red-contrib-digitaloak-postgresql"] !== "~0.3.2") process.exit(1);
 PY
 grep -q "npm install" "$NPM_LOG" || fail "fresh volume did not npm install"
@@ -245,16 +249,14 @@ cat > "$live_data/package.json" << 'EOF'
     "name": "node-red-project",
     "private": true,
     "dependencies": {
-        "node-red-dashboard": "~3.6.0",
+        "@flowfuse/node-red-dashboard": "~1.41.0",
         "node-red-contrib-extra": "1.2.3",
-        "@digitaloak/node-red-contrib-digitaloak-postgresql": "~0.3.2",
-        "node-red-contrib-ui-led": "~0.4.11"
+        "@digitaloak/node-red-contrib-digitaloak-postgresql": "~0.3.2"
     }
 }
 EOF
 cp "$live_data/package.json" "$TMP/live-package.json"
-install_module "$live_data" node-red-dashboard 3.6.5
-install_module "$live_data" node-red-contrib-ui-led 0.4.11
+install_module "$live_data" @flowfuse/node-red-dashboard 1.41.2
 install_module "$live_data" @digitaloak/node-red-contrib-digitaloak-postgresql 0.3.2
 install_module "$live_data" node-red-contrib-extra 1.2.3
 reset_npm
@@ -290,15 +292,13 @@ cat > "$match_data/package.json" << 'EOF'
   "description": "keep-me",
   "private": true,
   "dependencies": {
-    "node-red-dashboard": "~3.6.5",
+    "@flowfuse/node-red-dashboard": "~1.41.1",
     "node-red-contrib-extra": "1.2.3",
-    "@digitaloak/node-red-contrib-digitaloak-postgresql": "~0.3.2",
-    "node-red-contrib-ui-led": "~0.4.11"
+    "@digitaloak/node-red-contrib-digitaloak-postgresql": "~0.3.2"
   }
 }
 EOF
-install_module "$match_data" node-red-dashboard 3.6.5
-install_module "$match_data" node-red-contrib-ui-led 0.4.11
+install_module "$match_data" @flowfuse/node-red-dashboard 1.41.2
 install_module "$match_data" @digitaloak/node-red-contrib-digitaloak-postgresql 0.3.2
 install_module "$match_data" node-red-contrib-extra 1.2.3
 reset_npm
@@ -308,9 +308,8 @@ const fs = require("fs");
 const doc = JSON.parse(fs.readFileSync(process.argv[2], "utf8"));
 if (doc.description !== "keep-me") process.exit(1);
 const deps = doc.dependencies;
-if (deps["node-red-dashboard"] !== "~3.6.0") process.exit(1);
+if (deps["@flowfuse/node-red-dashboard"] !== "~1.41.0") process.exit(1);
 if (deps["node-red-contrib-extra"] !== "1.2.3") process.exit(1);
-if (deps["node-red-contrib-ui-led"] !== "~0.4.11") process.exit(1);
 if (deps["@digitaloak/node-red-contrib-digitaloak-postgresql"] !== "~0.3.2") process.exit(1);
 PY
 cmp -s "$match_data/flows.json" - << 'EOF' || fail "flows changed while aligning a satisfying spec"
@@ -319,13 +318,13 @@ EOF
 cmp -s "$match_data/flows_cred.json" - << 'EOF' || fail "credentials changed while aligning a satisfying spec"
 LIVE-CRED
 EOF
-cmp -s "$match_data/node_modules/node-red-dashboard/package.json" - << 'EOF' || fail "satisfying module was reinstalled"
-{"name":"node-red-dashboard","version":"3.6.5"}
+cmp -s "$match_data/node_modules/@flowfuse/node-red-dashboard/package.json" - << 'EOF' || fail "satisfying module was reinstalled"
+{"name":"@flowfuse/node-red-dashboard","version":"1.41.2"}
 EOF
 [ ! -s "$NPM_LOG" ] || fail "npm ran even though the installed version satisfies the Git range"
 ok "a satisfying install records the Git range and skips npm"
 
-# Git moved the dashboard range above the copy on the volume (3.4.0 -> ~3.6.0).
+# Git moved the dashboard range above the copy on the volume (1.40.0 -> ~1.41.0).
 # Record the new range and npm install. Editor-only packages stay.
 bump_gitops="$TMP/bump-gitops"
 bump_data="$TMP/bump-data"
@@ -338,15 +337,13 @@ cat > "$bump_data/package.json" << 'EOF'
   "name": "node-red-project",
   "private": true,
   "dependencies": {
-    "node-red-dashboard": "~3.4.0",
+    "@flowfuse/node-red-dashboard": "~1.40.0",
     "node-red-contrib-extra": "1.2.3",
-    "@digitaloak/node-red-contrib-digitaloak-postgresql": "~0.3.2",
-    "node-red-contrib-ui-led": "~0.4.11"
+    "@digitaloak/node-red-contrib-digitaloak-postgresql": "~0.3.2"
   }
 }
 EOF
-install_module "$bump_data" node-red-dashboard 3.4.0
-install_module "$bump_data" node-red-contrib-ui-led 0.4.11
+install_module "$bump_data" @flowfuse/node-red-dashboard 1.40.0
 install_module "$bump_data" @digitaloak/node-red-contrib-digitaloak-postgresql 0.3.2
 install_module "$bump_data" node-red-contrib-extra 1.2.3
 reset_npm
@@ -355,9 +352,8 @@ node - "$bump_data/package.json" << 'PY' || fail "bumped range was not recorded 
 const fs = require("fs");
 const doc = JSON.parse(fs.readFileSync(process.argv[2], "utf8"));
 const deps = doc.dependencies;
-if (deps["node-red-dashboard"] !== "~3.6.0") process.exit(1);
+if (deps["@flowfuse/node-red-dashboard"] !== "~1.41.0") process.exit(1);
 if (deps["node-red-contrib-extra"] !== "1.2.3") process.exit(1);
-if (deps["node-red-contrib-ui-led"] !== "~0.4.11") process.exit(1);
 if (deps["@digitaloak/node-red-contrib-digitaloak-postgresql"] !== "~0.3.2") process.exit(1);
 PY
 cmp -s "$bump_data/flows.json" - << 'EOF' || fail "flows changed during a palette upgrade"
@@ -387,15 +383,13 @@ cat > "$stale_data/package.json" << 'EOF'
   "private": true,
   "dependencies": {
     "node-red-contrib-extra": "1.2.3",
-    "node-red-dashboard": "~3.6.0",
-    "@digitaloak/node-red-contrib-digitaloak-postgresql": "~0.3.2",
-    "node-red-contrib-ui-led": "~0.4.11"
+    "@flowfuse/node-red-dashboard": "~1.41.0",
+    "@digitaloak/node-red-contrib-digitaloak-postgresql": "~0.3.2"
   }
 }
 EOF
 cp "$stale_data/package.json" "$TMP/stale-package.json"
-install_module "$stale_data" node-red-dashboard 3.4.0
-install_module "$stale_data" node-red-contrib-ui-led 0.4.11
+install_module "$stale_data" @flowfuse/node-red-dashboard 1.40.0
 install_module "$stale_data" @digitaloak/node-red-contrib-digitaloak-postgresql 0.3.2
 install_module "$stale_data" node-red-contrib-extra 1.2.3
 reset_npm
@@ -419,22 +413,20 @@ cat > "$miss_data/package.json" << 'EOF'
   "name": "node-red-project",
   "private": true,
   "dependencies": {
-    "node-red-dashboard": "~3.6.5",
+    "@flowfuse/node-red-dashboard": "~1.41.1",
     "node-red-contrib-extra": "1.2.3"
   }
 }
 EOF
-install_module "$miss_data" node-red-dashboard 3.6.5
-install_module "$miss_data" @digitaloak/node-red-contrib-digitaloak-postgresql 0.3.2
+install_module "$miss_data" @flowfuse/node-red-dashboard 1.41.2
 reset_npm
 run_sync "$miss_gitops" "$miss_data"
 node - "$miss_data/package.json" << 'PY' || fail "missing package was not recorded beside existing deps"
 const fs = require("fs");
 const doc = JSON.parse(fs.readFileSync(process.argv[2], "utf8"));
 const deps = doc.dependencies;
-if (deps["node-red-dashboard"] !== "~3.6.0") process.exit(1);
+if (deps["@flowfuse/node-red-dashboard"] !== "~1.41.0") process.exit(1);
 if (deps["node-red-contrib-extra"] !== "1.2.3") process.exit(1);
-if (deps["node-red-contrib-ui-led"] !== "~0.4.11") process.exit(1);
 if (deps["@digitaloak/node-red-contrib-digitaloak-postgresql"] !== "~0.3.2") process.exit(1);
 PY
 cmp -s "$miss_data/flows.json" - << 'EOF' || fail "flows changed while recording a missing package"
@@ -518,7 +510,7 @@ ok "invalid volume package.json is left unchanged"
 url_gitops="$TMP/url-gitops"
 url_data="$TMP/url-data"
 mkdir -p "$url_gitops" "$url_data"
-printf '%s\n' '{"dependencies":{"node-red-dashboard":"git+https://user:token@github.com/example/node-red-dashboard.git"}}' > "$url_gitops/package.json"
+printf '%s\n' '{"dependencies":{"@flowfuse/node-red-dashboard":"git+https://user:token@github.com/example/node-red-dashboard.git"}}' > "$url_gitops/package.json"
 printf '[{"id":"tab","type":"tab","label":"T","disabled":false,"info":""}]\n' > "$url_gitops/flows.json"
 if GITOPS_DIR=$url_gitops DATA_DIR=$url_data sh "$SCRIPT"; then
   fail "git URL palette spec was accepted"
@@ -533,5 +525,6 @@ grep -q "http-node-auth.js" "$ROOT/kustomization.yaml" || fail "settings ConfigM
 grep -q "node-red-http-login" "$ROOT/README.md" || fail "README does not name the HTTP login path"
 grep -q "only when" "$ROOT/README.md" || fail "README does not say flows.json is seeded only when missing"
 node "$ROOT/test-dashboard-auth.js" || fail "dashboard auth checks failed"
+node "$ROOT/test-weather-flow.js" || fail "weather flow checks failed"
 
 echo "all node-red gitops sync tests passed"

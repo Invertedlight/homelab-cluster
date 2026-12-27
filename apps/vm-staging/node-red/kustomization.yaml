@@ -1,7 +1,6 @@
-# local-path-workers data volume. Anonymous /ui viewing comes from the staging
+# local-path-workers data volume. Anonymous /ui viewing comes from the base
 # Dashboard 2.0 settings (http-node-auth.js). The editor still requires the
 # admin user. Cloudflare Access on the staging host is James-only.
-# Production keeps the base Dashboard 1.0 files.
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 namespace: node-red
@@ -70,17 +69,12 @@ patches:
 images:
   - name: nodered/node-red
     newTag: "5.0.12-24"
-# Staging copy of the palette list, weather flow, and Dashboard 2.0 settings.
-# configMapGenerator merge replaces the matching keys from the base ConfigMaps
-# and leaves every other base key in place. Production does not use this overlay.
+# Staging copy of the palette list. configMapGenerator merge replaces the
+# matching package.json key from the base gitops ConfigMap and leaves every
+# other base key in place. Settings, auth, and the weather flow come from
+# apps/base/node-red. The palette pin stays so Renovate can update staging first.
 configMapGenerator:
   - name: node-red-gitops
     behavior: merge
     files:
       - palette/package.json
-      - flows/weather-flow.json
-  - name: node-red-settings
-    behavior: merge
-    files:
-      - settings.js
-      - http-node-auth.js
