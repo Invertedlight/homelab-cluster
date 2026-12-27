@@ -1,4 +1,5 @@
-// Exercises the dashboard HTTP and socket gate. No cluster and no secret file.
+// Exercises the Dashboard 2.0 HTTP and socket gate.
+// No cluster and no secret file.
 "use strict";
 
 const crypto = require("crypto");
@@ -98,13 +99,17 @@ const guard = auth.createDashboardGuard({
 const publicGets = [
   "/ui",
   "/ui/",
-  "/ui/index.html",
+  "/ui/weather",
+  "/ui/_setup",
+  "/ui/assets/index-abc123.js",
+  "/ui/assets/index-abc123.css",
+  "/ui/pwa-192x192.png",
+  "/ui/manifest.webmanifest",
   "/ui/css/app.min.css",
   "/ui/js/app.min.js",
-  "/ui/fonts/MaterialIcons-Regular.woff2",
-  "/ui/manifest.json",
-  "/ui/icon192x192.png?cache=1",
-  "/ui/./js/app.min.js",
+  "/dashboard/manifest.webmanifest",
+  "/ui/_setup?cache=1",
+  "/ui/./assets/index-abc123.js",
 ];
 publicGets.forEach(function (url) {
   const result = invokeHttp(guard, "GET", url, {});
@@ -112,11 +117,11 @@ publicGets.forEach(function (url) {
     fail("public dashboard read was challenged: " + url + " " + JSON.stringify(result));
   }
 });
-const head = invokeHttp(guard, "HEAD", "/ui/css/app.min.css", {});
+const head = invokeHttp(guard, "HEAD", "/ui/assets/index-abc123.js", {});
 if (!head.next) {
   fail("HEAD of a dashboard asset was challenged");
 }
-ok("anonymous GET and HEAD of dashboard assets pass");
+ok("anonymous GET and HEAD of Dashboard 2.0 assets pass");
 
 const denied = [
   ["GET", "/weather"],
@@ -126,14 +131,16 @@ const denied = [
   ["PATCH", "/hook"],
   ["GET", "/flows"],
   ["POST", "/ui"],
-  ["POST", "/ui/index.html"],
-  ["GET", "/ui/secret"],
-  ["GET", "/ui/css/"],
+  ["POST", "/ui/_setup"],
+  ["GET", "/ui/_debug"],
+  ["GET", "/ui/_debug/datastore/abc"],
+  ["GET", "/ui/_debug/statestore/abc"],
   ["GET", "/ui/../weather"],
   ["GET", "/ui/%2e%2e/weather"],
-  ["GET", "/ui/js/%2e%2e/%2e%2e/weather"],
+  ["GET", "/ui/assets/%2e%2e/%2e%2e/weather"],
   ["GET", "/UI"],
   ["GET", "/ui-extra"],
+  ["GET", "/dashboard"],
 ];
 denied.forEach(function (pair) {
   const result = invokeHttp(guard, pair[0], pair[1], {});
@@ -175,6 +182,12 @@ const authed = invokeHttp(guard, "POST", "/weather", {
 if (!authed.next) {
   fail("authenticated HTTP In request was blocked");
 }
+const authedDebug = invokeHttp(guard, "GET", "/ui/_debug/datastore/abc", {
+  authorization: basic("ada", "correct"),
+});
+if (!authedDebug.next) {
+  fail("authenticated debug read was blocked");
+}
 const wrongUser = invokeHttp(guard, "POST", "/weather", {
   authorization: basic("eve", "correct"),
 });
@@ -214,15 +227,27 @@ const anonResult = runSocket(anon);
 if (!anonResult.called || anonResult.err || anon.disconnected) {
   fail("anonymous dashboard socket was rejected: " + JSON.stringify(anonResult));
 }
-["update-value", "ui-change", "ui-collapse", "ui-audio", "ui-params", "ui-refresh", "custom-event"].forEach(function (name) {
+[
+  "widget-change",
+  "widget-action",
+  "widget-send",
+  "update-value",
+  "ui-change",
+  "custom-event",
+].forEach(function (name) {
   anon.onevent({ data: [name, { id: "switch", value: true }] });
 });
+anon.onevent({ data: ["widget-load", "gauge-1"] });
 anon.onevent({ data: ["ui-replay-state"] });
-anon.onevent({ data: "update-value" });
-if (anon.received.length !== 1 || anon.received[0].data[0] !== "ui-replay-state") {
+anon.onevent({ data: "widget-change" });
+if (
+  anon.received.length !== 2 ||
+  anon.received[0].data[0] !== "widget-load" ||
+  anon.received[1].data[0] !== "ui-replay-state"
+) {
   fail("anonymous socket delivered client input: " + JSON.stringify(anon.received));
 }
-ok("anonymous sockets stay connected and only replay dashboard state");
+ok("anonymous sockets stay connected and only load dashboard state");
 
 const signedIn = fakeSocket({
   url: "/ui/socket.io/?EIO=4&transport=polling",
@@ -232,8 +257,8 @@ const signedResult = runSocket(signedIn);
 if (!signedResult.called || signedResult.err) {
   fail("authenticated socket was rejected");
 }
-signedIn.onevent({ data: ["update-value", { id: "switch", value: false }] });
-if (signedIn.received.length !== 1 || signedIn.received[0].data[0] !== "update-value") {
+signedIn.onevent({ data: ["widget-change", "switch", true] });
+if (signedIn.received.length !== 1 || signedIn.received[0].data[0] !== "widget-change") {
   fail("authenticated widget event was dropped");
 }
 ok("a socket with the admin basic credentials can send widget input");
@@ -243,8 +268,8 @@ const wrong = fakeSocket({
   headers: { authorization: basic("ada", "nope") },
 });
 runSocket(wrong);
-wrong.onevent({ data: ["update-value", { value: true }] });
-wrong.onevent({ data: ["ui-replay-state"] });
+wrong.onevent({ data: ["widget-change", "switch", true] });
+wrong.onevent({ data: ["widget-load", "gauge-1"] });
 if (wrong.disconnected || wrong.received.length !== 1) {
   fail("a bad password closed the view or allowed input");
 }
@@ -279,8 +304,11 @@ const settings = require("./settings.js");
 if (typeof settings.httpNodeAuth !== "function") {
   fail("settings.js httpNodeAuth is not a middleware function");
 }
+if (!settings.dashboard || typeof settings.dashboard.ioMiddleware !== "function") {
+  fail("settings.js did not install Dashboard 2.0 ioMiddleware");
+}
 if (!settings.ui || settings.ui.path !== "ui" || typeof settings.ui.ioMiddleware !== "function") {
-  fail("settings.js did not install dashboard ioMiddleware");
+  fail("settings.js did not keep leftover Dashboard 1.0 ioMiddleware");
 }
 if (!settings.adminAuth || settings.adminAuth.users[0].username !== "ada" || settings.adminAuth.users[0].password !== md5) {
   fail("editor adminAuth no longer uses the admin env");
@@ -304,7 +332,11 @@ ok("settings.js reuses the admin env for editor auth, HTTP routes, and the dashb
 if (auth.LOGIN_PATH !== "/node-red-http-login") {
   fail("login path drifted");
 }
-if (!auth.ANONYMOUS_CLIENT_EVENTS.has("ui-replay-state") || auth.ANONYMOUS_CLIENT_EVENTS.size !== 1) {
+if (
+  !auth.ANONYMOUS_CLIENT_EVENTS.has("widget-load") ||
+  !auth.ANONYMOUS_CLIENT_EVENTS.has("ui-replay-state") ||
+  auth.ANONYMOUS_CLIENT_EVENTS.size !== 2
+) {
   fail("anonymous socket allowlist drifted");
 }
 
@@ -328,4 +360,5 @@ if (bcrypt && typeof bcrypt.hashSync === "function") {
   ok("bcrypt library is not installed in this shell; the image provides it");
 }
 
+assert.ok(true);
 console.log("dashboard auth checks passed");

@@ -1,5 +1,8 @@
-// Node-RED settings for skynet (mounted read-only at /config/settings.js).
+// Node-RED settings (mounted read-only at /config/settings.js).
 // Secrets come from env vars set by the node-red-admin Secret; nothing sensitive lives here.
+// FlowFuse Dashboard 2.0 reads the `dashboard` key. The leftover `ui` key keeps
+// Dashboard 1.0 socket filtering in place until the old palette packages are
+// removed from the volume.
 const dashboardGuard = require("./http-node-auth.js");
 
 const adminUser = process.env.NODE_RED_ADMIN_USER || "";
@@ -11,7 +14,7 @@ const guard = dashboardGuard.createDashboardGuard({
 });
 
 module.exports = {
-    // Runtime copy on the Longhorn volume. Git exports are mounted at /gitops
+    // Runtime copy on the data volume. Git exports are mounted at /gitops
     // and copied here only when this file is absent. flows_cred.json stays on
     // the volume with the credential secret from the node-red-admin Secret.
     flowFile: 'flows.json',
@@ -27,10 +30,14 @@ module.exports = {
         }]
     },
     // Function form, not {user, pass}. The object form is mounted on the shared
-    // HTTP app, and node-red-dashboard 3.6 serves /ui from that app, so it would
+    // HTTP app, and FlowFuse Dashboard serves /ui from that app, so it would
     // challenge the graphs. Widget messages travel on socket.io, which engine.io
-    // accepts before Express; ui.ioMiddleware filters those.
+    // accepts before Express; dashboard.ioMiddleware filters those.
     httpNodeAuth: guard.httpNodeAuth,
+    dashboard: {
+        ioMiddleware: guard.dashboardIoMiddleware,
+    },
+    // Dashboard 1.0 fallback while node-red-dashboard is still on the volume.
     ui: {
         path: "ui",
         ioMiddleware: guard.dashboardIoMiddleware,

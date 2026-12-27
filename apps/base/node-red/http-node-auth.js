@@ -1,10 +1,10 @@
-// HTTP and dashboard-socket gate for the skynet Node-RED pod.
+// HTTP and dashboard-socket gate for the Node-RED pod.
 //
-// node-red-dashboard 3.6 (the palette's node-red-dashboard@~3.6.0, not
-// @flowfuse/node-red-dashboard) serves /ui on the same Express app as HTTP In
-// nodes, and attaches socket.io to the raw HTTP server. engine.io takes
-// /ui/socket.io before Express runs, so an httpNodeAuth {user, pass} object
-// would challenge the graphs and still would not see widget messages.
+// FlowFuse Dashboard 2.0 (@flowfuse/node-red-dashboard) serves /ui on the same
+// Express app as HTTP In nodes, and attaches socket.io to the raw HTTP server.
+// engine.io takes /ui/socket.io before Express runs, so an httpNodeAuth
+// {user, pass} object would challenge the graphs and still would not see
+// widget messages.
 //
 // This module reuses the admin username and bcrypt (or legacy md5) hash.
 // It does not read the environment itself; settings.js passes those values.
@@ -13,11 +13,12 @@
 const crypto = require("crypto");
 
 const LOGIN_PATH = "/node-red-http-login";
-// ui-replay-state is the browser asking for the latest widget values. That is
-// what draws the gauges and charts. Every other client event can enter a node:
-// update-value sends the widget's message, ui-change makes charts receive,
-// and collapse / audio / params / refresh write server state or feed ui_control.
-const ANONYMOUS_CLIENT_EVENTS = new Set(["ui-replay-state"]);
+// widget-load is the Dashboard 2.0 browser asking for the latest widget values.
+// ui-replay-state is the leftover Dashboard 1.0 equivalent, kept so a volume
+// that still has the old palette can paint until those packages are removed.
+// Every other client event can enter a node: widget-change, widget-action,
+// widget-send, and leftover Dashboard 1.0 update-value / ui-change events.
+const ANONYMOUS_CLIENT_EVENTS = new Set(["widget-load", "ui-replay-state"]);
 
 const REALM = 'Basic realm="Node-RED"';
 
@@ -104,25 +105,16 @@ function methodOf(req) {
   return String((req && req.method) || "").toUpperCase();
 }
 
-function publicDashboardPaths(uiPath) {
+function publicDashboardRoot(uiPath) {
   const trimmed = String(uiPath || "ui").replace(/^\/+|\/+$/g, "");
-  const root = "/" + trimmed;
-  return {
-    files: new Set([
-      root,
-      root + "/index.html",
-      root + "/manifest.json",
-      root + "/i18n.js",
-      root + "/dashboard.appcache",
-      root + "/icon64x64.png",
-      root + "/icon120x120.png",
-      root + "/icon192x192.png",
-    ]),
-    prefixes: [root + "/css/", root + "/js/", root + "/fonts/"],
-  };
+  return "/" + trimmed;
 }
 
-function isPublicDashboardRead(req, paths) {
+function isDebugPath(path, root) {
+  return path === root + "/_debug" || path.startsWith(root + "/_debug/");
+}
+
+function isPublicDashboardRead(req, root) {
   const method = methodOf(req);
   if (method !== "GET" && method !== "HEAD") {
     return false;
@@ -131,16 +123,21 @@ function isPublicDashboardRead(req, paths) {
   if (!path) {
     return false;
   }
-  if (paths.files.has(path)) {
+  // Dashboard 2.0 registers this PWA manifest on a hardcoded /dashboard path
+  // even when the ui-base path is /ui.
+  if (path === "/dashboard/manifest.webmanifest") {
     return true;
   }
-  for (let i = 0; i < paths.prefixes.length; i++) {
-    const prefix = paths.prefixes[i];
-    if (path.startsWith(prefix) && path.length > prefix.length) {
-      return true;
-    }
+  if (path === root) {
+    return true;
   }
-  return false;
+  if (!path.startsWith(root + "/")) {
+    return false;
+  }
+  if (isDebugPath(path, root)) {
+    return false;
+  }
+  return path.length > root.length + 1;
 }
 
 function headerValue(headers, name) {
@@ -178,6 +175,9 @@ function connectionUrl(socket) {
   if (typeof fromConn === "string") {
     return fromConn;
   }
+  if (socket && socket.conn && socket.conn.request && typeof socket.conn.request.url === "string") {
+    return socket.conn.request.url;
+  }
   if (socket && socket.handshake && typeof socket.handshake.url === "string") {
     return socket.handshake.url;
   }
@@ -197,12 +197,23 @@ function socketHeaders(socket) {
   return {};
 }
 
+function closeSocket(socket) {
+  const conn = socket && socket.client && socket.client.conn;
+  if (conn && typeof conn.close === "function") {
+    conn.close();
+    return;
+  }
+  if (socket && socket.conn && typeof socket.conn.close === "function") {
+    socket.conn.close();
+  }
+}
+
 function createDashboardGuard(options) {
   const opts = options || {};
   const user = typeof opts.user === "string" ? opts.user : "";
   const hash = typeof opts.hash === "string" ? opts.hash : "";
   const compare = typeof opts.compare === "function" ? opts.compare : defaultCompare;
-  const paths = publicDashboardPaths(opts.uiPath || "ui");
+  const root = publicDashboardRoot(opts.uiPath || "ui");
   let cachedPassword;
 
   function passwordOk(candidate) {
@@ -238,7 +249,7 @@ function createDashboardGuard(options) {
     if (method === "OPTIONS") {
       return next();
     }
-    if (isPublicDashboardRead(req, paths)) {
+    if (isPublicDashboardRead(req, root)) {
       return next();
     }
     const path = requestPath(req);
@@ -269,10 +280,7 @@ function createDashboardGuard(options) {
       return next(new Error("dashboard socket url unavailable"));
     }
     if (url.indexOf("transport=websocket") !== -1) {
-      const conn = socket && socket.client && socket.client.conn;
-      if (conn && typeof conn.close === "function") {
-        conn.close();
-      }
+      closeSocket(socket);
       return;
     }
     const handshake = socket && socket.handshake;
