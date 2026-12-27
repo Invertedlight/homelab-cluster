@@ -1,0 +1,21 @@
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: home-assistant
+  annotations:
+    dashboard.jameshomelab.org/enable: "true"
+    dashboard.jameshomelab.org/name: "Home Assistant"
+    dashboard.jameshomelab.org/description: "Home automation and Ecobee HomeKit"
+spec:
+  ingressClassName: traefik
+  rules:
+    - host: home-assistant-staging.jameshomelab.org
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: home-assistant
+                port:
+                  number: 8123

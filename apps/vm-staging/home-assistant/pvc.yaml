@@ -1,11 +1,12 @@
+# Home Assistant config, HomeKit pairing, and the recorder database.
 # Pairing keys stay on this claim. They are never written to Git.
 apiVersion: v1
 kind: PersistentVolumeClaim
 metadata:
-  name: ecobee-homekit-pairing
+  name: home-assistant-config
 spec:
   accessModes: [ReadWriteOnce]
   storageClassName: local-path-workers
   resources:
     requests:
-      storage: 1Gi
+      storage: 10Gi
