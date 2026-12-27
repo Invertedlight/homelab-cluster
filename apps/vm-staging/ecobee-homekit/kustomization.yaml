@@ -14,4 +14,4 @@ configMapGenerator:
       - requirements.txt
 images:
   - name: python
-    newTag: "3.13-slim"
+    newTag: "3.15-slim"

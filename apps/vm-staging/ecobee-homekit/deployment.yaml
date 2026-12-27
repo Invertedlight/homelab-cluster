@@ -46,7 +46,7 @@ spec:
                     operator: DoesNotExist
       initContainers:
         - name: install-python-deps
-          image: python:3.13-slim
+          image: python:3.15-slim
           imagePullPolicy: IfNotPresent
           command:
             - pip
@@ -83,7 +83,7 @@ spec:
               mountPath: /tmp
       containers:
         - name: collector
-          image: python:3.13-slim
+          image: python:3.15-slim
           imagePullPolicy: IfNotPresent
           command: ["python3", "-u", "/app/collector.py", "run"]
           env:
