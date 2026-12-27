@@ -5,13 +5,15 @@ This overlay builds `apps/base/node-red`, then keeps a staging palette pin so Re
 | Path | What it is |
 | --- | --- |
 | `palette/package.json` | Staging palette pin: `@flowfuse/node-red-dashboard@~1.41.0` and `@digitaloak/node-red-contrib-digitaloak-postgresql@~0.3.2`. |
-| `flows/weather-flow.json` | Staging weather flow. Outdoor and indoor gauges sit together at the top of `/ui`. Temperature and humidity each use one chart with outdoor and indoor series. `POST /indoor-weather` still inserts parameterized rows into `public.weatherdata`. |
+| `flows/weather-flow.json` | Staging weather flow. Outdoor and indoor gauges sit together at the top of `/ui`. Temperature and humidity each use one chart with outdoor and indoor series. Station altitude is the static `STATION_ALTITUDE_FT` flow env value `789.3` (feet). `POST /indoor-weather` still inserts parameterized rows into `public.weatherdata`. |
 | `ingress.yaml` | `node-red-staging.jameshomelab.org` |
 | `node-red-admin-secret.yaml` | SOPS-encrypted staging admin user, password hash, and credential secret |
 
 Anonymous visitors of `https://node-red-staging.jameshomelab.org/ui` can load Weather Data and see the gauges, text, status LED, and charts. Widget writes need the admin user at `/node-red-http-login`. `POST /indoor-weather` is an HTTP In route, so it also needs that admin Basic Auth (`http-node-auth.js`). The visitor rules and the flow import steps are in [apps/base/node-red/README.md](../../base/node-red/README.md).
 
 The combined Temperature chart plots Outdoor, Hallway, Main Floor, and Bedroom. The combined Humidity chart plots Outdoor and Indoor. Live MQTT and `POST /indoor-weather` points append to those charts. On start, Node-RED loads the last 4 days from `public.weatherdata` and replaces each combined chart with every series so one source cannot wipe the other.
+
+The dashboard Altitude text, sea-level pressure correction, and outdoor `weatherdata` inserts all use the static station altitude `789.3` ft. That value lives on the staging flow as the `STATION_ALTITUDE_FT` env var, with the same default in the flow functions, so it comes back after a pod restart when the imported flow starts. Indoor inserts do not write altitude.
 
 The gitops init container still copies a committed flow onto `/data/flows.json` only when that file is missing. A volume that already has a flow keeps that file until you import `apps/vm-staging/node-red/flows/weather-flow.json` or reseed. After an import, restore the cluster MQTT broker and re-enter PostgreSQL credentials. The staging export already points WeatherData at `homelab-postgres-rw.database.svc.cluster.local` database `weatherdata`. Credentials stay out of Git.
 

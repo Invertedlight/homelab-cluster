@@ -122,6 +122,15 @@ if (!altitude || altitude.valueType !== "jsonata" || String(altitude.value).inde
   fail("altitude ui-text is not formatted in feet");
 }
 
+const tab = flow.find((node) => node.id === "e957afae9c5319c9");
+const stationAltEnv = ((tab && tab.env) || []).find((item) => item.name === "STATION_ALTITUDE_FT");
+if (!stationAltEnv || String(stationAltEnv.value) !== "789.3" || stationAltEnv.type !== "num") {
+  fail("flow env is missing the static 789.3 ft station altitude");
+}
+if (JSON.stringify(flow).indexOf("2943.1") !== -1 || JSON.stringify(flow).indexOf("2942") !== -1) {
+  fail("placeholder station altitude is still in the staging flow");
+}
+
 const pressureGauge = flow.find((node) => node.id === "cbb4ba7e0f920e45");
 if (!pressureGauge || pressureGauge.value !== "payload.adj_pressure") {
   fail("pressure gauge is not bound to payload.adj_pressure");
@@ -327,7 +336,7 @@ for (const key of ["indoor_humidity", "indoor_temp_hallway", "indoor_temp_main_f
 function cloneMessage(msg) {
   return JSON.parse(JSON.stringify(msg));
 }
-function runFunction(func, msg, globalStore) {
+function runFunction(func, msg, globalStore, envStore) {
   const global = {
     get: function (key) {
       return globalStore[key];
@@ -341,8 +350,13 @@ function runFunction(func, msg, globalStore) {
     warn: function () {},
     send: function () {},
   };
-  const runner = new Function("msg", "global", "node", "RED", func);
-  return runner(msg, global, node, { util: { cloneMessage: cloneMessage } });
+  const env = {
+    get: function (key) {
+      return envStore ? envStore[key] : undefined;
+    },
+  };
+  const runner = new Function("msg", "global", "node", "RED", "env", func);
+  return runner(msg, global, node, { util: { cloneMessage: cloneMessage } }, env);
 }
 
 const sample = {
@@ -539,6 +553,59 @@ if (historyHumTopics !== "Indoor,Outdoor") {
 }
 if (historyOut[0].payload.some((point) => point.timestamp !== 1700000000000 && point.timestamp !== 1700000060000)) {
   fail("temperature history points lost their timestamps");
+}
+
+const altitudeInject = flow.find((node) => node.id === "a27ba91b01ed0d7c");
+const addAltitude = flow.find((node) => node.id === "7489bb08f7eb8483");
+const showAltitude = flow.find((node) => node.id === "7ebea0f35d88142f");
+const outdoorInsert = flow.find((node) => node.id === "4a3ad02db8bb7754");
+const setGlobals = flow.find((node) => node.id === "3b65a4ae70602491");
+if (!altitudeInject || altitudeInject.once !== true || !wiresTo(altitudeInject, addAltitude.id)) {
+  fail("station altitude is not restored on flow start");
+}
+if (!addAltitude || !wiresTo(addAltitude, showAltitude.id) || !wiresTo(showAltitude, altitude.id)) {
+  fail("station altitude is not wired to the dashboard Altitude widget");
+}
+if (
+  String(addAltitude.func).indexOf('env.get("STATION_ALTITUDE_FT")') === -1 ||
+  String(addAltitude.func).indexOf("789.3") === -1 ||
+  String(outdoorInsert.func).indexOf("stationAltitudeFt()") === -1 ||
+  String(setGlobals.func).indexOf("stationAltitudeFt()") === -1
+) {
+  fail("station altitude is not read from the flow env with a 789.3 ft default");
+}
+
+const altitudeGlobals = {};
+const started = runFunction(addAltitude.func, { payload: Date.now() }, altitudeGlobals, { STATION_ALTITUDE_FT: 789.3 });
+if (!started || started.payload !== 789.3 || altitudeGlobals.alt !== 789.3) {
+  fail("startup altitude function did not store 789.3 ft");
+}
+const displayed = runFunction(showAltitude.func, {}, altitudeGlobals, { STATION_ALTITUDE_FT: 789.3 });
+if (!displayed || displayed.payload !== 789.3) {
+  fail("altitude display function did not emit 789.3 ft");
+}
+const defaulted = runFunction(addAltitude.func, {}, {}, {});
+if (!defaulted || defaulted.payload !== 789.3) {
+  fail("missing flow env did not fall back to the 789.3 ft default");
+}
+
+const insertGlobals = {
+  pressure: 29.9,
+  temperature: 71.2,
+  humidity: 22.5,
+  lat: 34.76543,
+  lng: -113.876543,
+  Toggle_units: false,
+};
+const outdoorRow = runFunction(outdoorInsert.func, { payload: {} }, insertGlobals, { STATION_ALTITUDE_FT: 789.3 });
+if (!outdoorRow || String(outdoorRow.query).indexOf("values (789.3,") === -1) {
+  fail("outdoor weatherdata insert did not use the static 789.3 ft altitude");
+}
+if (insertGlobals.alt !== 789.3) {
+  fail("outdoor insert did not cache the static station altitude");
+}
+if (String(store.func).indexOf("altitude") !== -1) {
+  fail("indoor weatherdata insert should stay independent of station altitude");
 }
 
 if (!Array.isArray(baseFlow) || baseFlow.length !== 66) {

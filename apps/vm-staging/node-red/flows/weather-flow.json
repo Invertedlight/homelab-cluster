@@ -4,8 +4,14 @@
     "type": "tab",
     "label": "Flow 1",
     "disabled": false,
-    "info": "Weather Data on /ui is public and view-only on FlowFuse Dashboard 2.0. inHg and hPa are editor injects. Dashboard controls accept input only after the admin HTTP login. Staging also accepts POST /indoor-weather (admin Basic Auth) for indoor Ecobee readings. Outdoor and indoor gauges share the top Gauges group. Temperature and humidity charts combine outdoor and indoor series. Live chart points append; the 4-day public.weatherdata history load replaces each combined chart with every series.",
-    "env": []
+    "info": "Weather Data on /ui is public and view-only on FlowFuse Dashboard 2.0. inHg and hPa are editor injects. Dashboard controls accept input only after the admin HTTP login. Staging also accepts POST /indoor-weather (admin Basic Auth) for indoor Ecobee readings. Outdoor and indoor gauges share the top Gauges group. Temperature and humidity charts combine outdoor and indoor series. Live chart points append; the 4-day public.weatherdata history load replaces each combined chart with every series. Station altitude is the static 789.3 ft value in the STATION_ALTITUDE_FT flow env var.",
+    "env": [
+      {
+        "name": "STATION_ALTITUDE_FT",
+        "value": "789.3",
+        "type": "num"
+      }
+    ]
   },
   {
     "id": "ed4a450b9ac5ab42",
@@ -249,7 +255,7 @@
     "props": [
       {
         "p": "query",
-        "v": "insert into weatherdata (altitude, pressure, temperature, humidity, lat, lng) values (2970, 680, 71, 21, 34.76543, -113.876543);",
+        "v": "insert into weatherdata (altitude, pressure, temperature, humidity, lat, lng) values (789.3, 680, 71, 21, 34.76543, -113.876543);",
         "vt": "str"
       },
       {
@@ -342,7 +348,7 @@
     "type": "function",
     "z": "e957afae9c5319c9",
     "name": "Get Weather Values",
-    "func": "var weather = msg.payload;\n\nvar inHG_to_hPa = 33.8638866667;\n//var adjust_sensor = -48 //100.326;\n//var hPA_to_inHG = 0.02952998307;\n\nvar pressure = global.get(\"pressure\");\nvar temperature = global.get(\"temperature\");\nvar humidity = global.get(\"humidity\");\nvar lat = global.get(\"lat\");\nvar lng = global.get(\"lng\");\nvar altitude = global.get(\"alt\");\n\n// Conver to hPA if pressure is in inHg mode.\nif (global.get(\"Toggle_units\") == false) {\n    pressure = pressure * inHG_to_hPa;\n}\n\nmsg.query = \"insert into weatherdata (altitude, pressure, temperature, humidity, lat, lng) values (\" + altitude + \",\" + pressure.toFixed(2)  + \",\" +  temperature + \",\" + humidity + \",\" + lat + \",\" + lng + \");\"\n\nreturn msg;",
+    "func": "function stationAltitudeFt() {\n    var value = env.get(\"STATION_ALTITUDE_FT\");\n    var n = (typeof value === \"number\") ? value : parseFloat(value);\n    return Number.isFinite(n) ? n : 789.3;\n}\nvar weather = msg.payload;\n\nvar inHG_to_hPa = 33.8638866667;\n//var adjust_sensor = -48 //100.326;\n//var hPA_to_inHG = 0.02952998307;\n\nvar pressure = global.get(\"pressure\");\nvar temperature = global.get(\"temperature\");\nvar humidity = global.get(\"humidity\");\nvar lat = global.get(\"lat\");\nvar lng = global.get(\"lng\");\nvar altitude = stationAltitudeFt();\nglobal.set(\"alt\", altitude);\n\n// Conver to hPA if pressure is in inHg mode.\nif (global.get(\"Toggle_units\") == false) {\n    pressure = pressure * inHG_to_hPa;\n}\n\nmsg.query = \"insert into weatherdata (altitude, pressure, temperature, humidity, lat, lng) values (\" + altitude + \",\" + pressure.toFixed(2)  + \",\" +  temperature + \",\" + humidity + \",\" + lat + \",\" + lng + \");\"\n\nreturn msg;",
     "outputs": 1,
     "noerr": 0,
     "initialize": "",
@@ -393,7 +399,7 @@
     "once": false,
     "onceDelay": 0.1,
     "topic": "",
-    "payload": "{\"lat\":34.76543,\"lng\":-113.876543,\"alt\":2942}",
+    "payload": "{\"lat\":34.76543,\"lng\":-113.876543,\"alt\":789.3}",
     "payloadType": "json",
     "x": 110,
     "y": 40,
@@ -424,7 +430,7 @@
     "type": "function",
     "z": "e957afae9c5319c9",
     "name": "function 1",
-    "func": "global.set(\"lat\", msg.payload.lat);\nglobal.set(\"lng\", msg.payload.lng);\nglobal.set(\"alt\", msg.payload.lng);\nreturn msg;",
+    "func": "function stationAltitudeFt() {\n    var value = env.get(\"STATION_ALTITUDE_FT\");\n    var n = (typeof value === \"number\") ? value : parseFloat(value);\n    return Number.isFinite(n) ? n : 789.3;\n}\nglobal.set(\"lat\", msg.payload.lat);\nglobal.set(\"lng\", msg.payload.lng);\nglobal.set(\"alt\", stationAltitudeFt());\nreturn msg;",
     "outputs": 1,
     "noerr": 0,
     "initialize": "",
@@ -478,7 +484,7 @@
     "type": "function",
     "z": "e957afae9c5319c9",
     "name": "function 2",
-    "func": "global.set(\"lat\", msg.payload.lat);\nglobal.set(\"lng\", msg.payload.lng);\nglobal.set(\"alt\", msg.payload.alt);\nglobal.set(\"Toggle_units\", false);\nreturn msg;",
+    "func": "function stationAltitudeFt() {\n    var value = env.get(\"STATION_ALTITUDE_FT\");\n    var n = (typeof value === \"number\") ? value : parseFloat(value);\n    return Number.isFinite(n) ? n : 789.3;\n}\nglobal.set(\"lat\", msg.payload.lat);\nglobal.set(\"lng\", msg.payload.lng);\nglobal.set(\"alt\", stationAltitudeFt());\nglobal.set(\"Toggle_units\", false);\nreturn msg;",
     "outputs": 1,
     "noerr": 0,
     "initialize": "",
@@ -529,7 +535,7 @@
     "id": "a27ba91b01ed0d7c",
     "type": "inject",
     "z": "e957afae9c5319c9",
-    "name": "",
+    "name": "Set Station Altitude",
     "props": [
       {
         "p": "payload"
@@ -541,8 +547,8 @@
     ],
     "repeat": "",
     "crontab": "",
-    "once": false,
-    "onceDelay": 0.1,
+    "once": true,
+    "onceDelay": 0.5,
     "topic": "",
     "payload": "",
     "payloadType": "date",
@@ -632,7 +638,7 @@
     "type": "function",
     "z": "e957afae9c5319c9",
     "name": "function 3",
-    "func": "msg.payload = global.get(\"alt\");\nreturn msg;",
+    "func": "function stationAltitudeFt() {\n    var value = env.get(\"STATION_ALTITUDE_FT\");\n    var n = (typeof value === \"number\") ? value : parseFloat(value);\n    return Number.isFinite(n) ? n : 789.3;\n}\nvar altitude = global.get(\"alt\");\nif (typeof altitude !== \"number\" || !Number.isFinite(altitude)) {\n    altitude = stationAltitudeFt();\n    global.set(\"alt\", altitude);\n}\nmsg.payload = altitude;\nreturn msg;",
     "outputs": 1,
     "noerr": 0,
     "initialize": "",
@@ -907,7 +913,7 @@
     "type": "function",
     "z": "e957afae9c5319c9",
     "name": "Set Global Weather Vars",
-    "func": "\nvar inHG_to_hPa = 33.8638866667;\nvar adjust_sensor = -48 //100.326;\nvar hPA_to_inHG = 0.02952998307;\nvar correction_factor = 32.5 //correction factor to OWM value\nvar pressure = msg.payload.pressure + adjust_sensor;\nvar adj_pressure = 0.0;\nvar temperature = msg.payload.temperature;\nvar humidity = msg.payload.humidity;\nvar altitude = global.get(\"alt\");\nvar unit_text = \"hPa\";\nvar control = { \"min\": 25, \"max\": 35 };\n\n// Calc inHG delta adjustment \n//  .06 inHG for every 50 ft above sea level\nvar inHG_delta = altitude / 50 * .06;\n\n// Normalize hPa reading to sea level reading\nvar hPa_delta = inHG_delta * inHG_to_hPa;\n\n// Normalize adjust hPA to altitude reading, limit decimal places\nadj_pressure = pressure + hPa_delta + correction_factor; //ADD CORRECTION FACTOR\n\nif (context.global.get(\"Toggle_units\") == true) {\n    unit_text = \"hPa\";\n    control = { \"min\": 800, \"max\": 1200 };\n}\nelse {\n    adj_pressure = adj_pressure * hPA_to_inHG ;\n    pressure = (pressure + correction_factor) * hPA_to_inHG\n    unit_text = \"inHg\";\n    control = { \"min\": 25, \"max\": 35 };\n}\n\n// set global pressure and adj_pressure\nglobal.set(\"pressure\", parseFloat(pressure.toFixed(2)));\nglobal.set(\"adj_pressure\", parseFloat(adj_pressure.toFixed(2)))\nglobal.set(\"temperature\", parseFloat(temperature.toFixed(1)));\nglobal.set(\"humidity\", parseFloat(humidity.toFixed(2)));\nglobal.set(\"ui_control\", control);\n\nmsg.payload.pressure = parseFloat(pressure.toFixed(2));\nmsg.payload.adj_pressure = parseFloat(adj_pressure.toFixed(2));\nmsg.payload.temperature = parseFloat(temperature.toFixed(1));\nmsg.payload.humidity = parseFloat(humidity.toFixed(2));\nmsg.ui_control = control;\n\n\nreturn msg;",
+    "func": "function stationAltitudeFt() {\n    var value = env.get(\"STATION_ALTITUDE_FT\");\n    var n = (typeof value === \"number\") ? value : parseFloat(value);\n    return Number.isFinite(n) ? n : 789.3;\n}\n\nvar inHG_to_hPa = 33.8638866667;\nvar adjust_sensor = -48 //100.326;\nvar hPA_to_inHG = 0.02952998307;\nvar correction_factor = 32.5 //correction factor to OWM value\nvar pressure = msg.payload.pressure + adjust_sensor;\nvar adj_pressure = 0.0;\nvar temperature = msg.payload.temperature;\nvar humidity = msg.payload.humidity;\nvar altitude = stationAltitudeFt();\nglobal.set(\"alt\", altitude);\nvar unit_text = \"hPa\";\nvar control = { \"min\": 25, \"max\": 35 };\n\n// Calc inHG delta adjustment \n//  .06 inHG for every 50 ft above sea level\nvar inHG_delta = altitude / 50 * .06;\n\n// Normalize hPa reading to sea level reading\nvar hPa_delta = inHG_delta * inHG_to_hPa;\n\n// Normalize adjust hPA to altitude reading, limit decimal places\nadj_pressure = pressure + hPa_delta + correction_factor; //ADD CORRECTION FACTOR\n\nif (context.global.get(\"Toggle_units\") == true) {\n    unit_text = \"hPa\";\n    control = { \"min\": 800, \"max\": 1200 };\n}\nelse {\n    adj_pressure = adj_pressure * hPA_to_inHG ;\n    pressure = (pressure + correction_factor) * hPA_to_inHG\n    unit_text = \"inHg\";\n    control = { \"min\": 25, \"max\": 35 };\n}\n\n// set global pressure and adj_pressure\nglobal.set(\"pressure\", parseFloat(pressure.toFixed(2)));\nglobal.set(\"adj_pressure\", parseFloat(adj_pressure.toFixed(2)))\nglobal.set(\"temperature\", parseFloat(temperature.toFixed(1)));\nglobal.set(\"humidity\", parseFloat(humidity.toFixed(2)));\nglobal.set(\"ui_control\", control);\n\nmsg.payload.pressure = parseFloat(pressure.toFixed(2));\nmsg.payload.adj_pressure = parseFloat(adj_pressure.toFixed(2));\nmsg.payload.temperature = parseFloat(temperature.toFixed(1));\nmsg.payload.humidity = parseFloat(humidity.toFixed(2));\nmsg.ui_control = control;\n\n\nreturn msg;",
     "outputs": 1,
     "noerr": 0,
     "initialize": "",
@@ -968,7 +974,7 @@
     "type": "function",
     "z": "e957afae9c5319c9",
     "name": "Add Altitude",
-    "func": "global.set(\"alt\", 2943.1);\nmsg.payload = 2943.1;\nreturn msg;",
+    "func": "function stationAltitudeFt() {\n    var value = env.get(\"STATION_ALTITUDE_FT\");\n    var n = (typeof value === \"number\") ? value : parseFloat(value);\n    return Number.isFinite(n) ? n : 789.3;\n}\nvar altitude = stationAltitudeFt();\nglobal.set(\"alt\", altitude);\nmsg.payload = altitude;\nreturn msg;",
     "outputs": 1,
     "noerr": 0,
     "initialize": "",
@@ -978,7 +984,8 @@
     "y": 960,
     "wires": [
       [
-        "4c03ed8a1d95ea76"
+        "4c03ed8a1d95ea76",
+        "7ebea0f35d88142f"
       ]
     ]
   },
