@@ -4,8 +4,14 @@
     "type": "tab",
     "label": "Flow 1",
     "disabled": false,
-    "info": "Weather Data on /ui is public and view-only on FlowFuse Dashboard 2.0. inHg and hPa are editor injects. Dashboard controls accept input only after the admin HTTP login. Staging also accepts POST /indoor-weather (admin Basic Auth) for indoor Ecobee readings.",
-    "env": []
+    "info": "Weather Data on /ui is public and view-only on FlowFuse Dashboard 2.0. inHg and hPa are editor injects. Dashboard controls accept input only after the admin HTTP login. Staging also accepts POST /indoor-weather (admin Basic Auth) for indoor Ecobee readings. Outdoor and indoor gauges share the top Gauges group. Temperature and humidity charts combine outdoor and indoor series. Live chart points append; the 4-day public.weatherdata history load replaces each combined chart with every series. Station altitude is the static 789.3 ft value in the STATION_ALTITUDE_FT flow env var.",
+    "env": [
+      {
+        "name": "STATION_ALTITUDE_FT",
+        "value": "789.3",
+        "type": "num"
+      }
+    ]
   },
   {
     "id": "ed4a450b9ac5ab42",
@@ -133,6 +139,20 @@
     "page": "628ef8144d99a970",
     "width": 12,
     "height": 1,
+    "order": 2,
+    "showTitle": true,
+    "className": "",
+    "visible": true,
+    "disabled": false,
+    "groupType": "default"
+  },
+  {
+    "id": "a7c1e4b90d2f3856",
+    "type": "ui-group",
+    "name": "Gauges",
+    "page": "628ef8144d99a970",
+    "width": 12,
+    "height": 1,
     "order": 1,
     "showTitle": true,
     "className": "",
@@ -147,7 +167,7 @@
     "group": "6dd2fb88d99ba040",
     "name": "spacer",
     "tooltip": "",
-    "order": 7,
+    "order": 5,
     "width": 5,
     "height": 1,
     "className": ""
@@ -159,7 +179,7 @@
     "group": "6dd2fb88d99ba040",
     "name": "spacer",
     "tooltip": "",
-    "order": 9,
+    "order": 14,
     "width": 5,
     "height": 1,
     "className": ""
@@ -171,7 +191,7 @@
     "group": "6dd2fb88d99ba040",
     "name": "spacer",
     "tooltip": "",
-    "order": 13,
+    "order": 11,
     "width": 1,
     "height": 1,
     "className": ""
@@ -183,7 +203,7 @@
     "group": "6dd2fb88d99ba040",
     "name": "spacer",
     "tooltip": "",
-    "order": 15,
+    "order": 13,
     "width": 1,
     "height": 1,
     "className": ""
@@ -235,7 +255,7 @@
     "props": [
       {
         "p": "query",
-        "v": "insert into weatherdata (altitude, pressure, temperature, humidity, lat, lng) values (2970, 680, 71, 21, 34.76543, -113.876543);",
+        "v": "insert into weatherdata (altitude, pressure, temperature, humidity, lat, lng) values (789.3, 680, 71, 21, 34.76543, -113.876543);",
         "vt": "str"
       },
       {
@@ -328,7 +348,7 @@
     "type": "function",
     "z": "e957afae9c5319c9",
     "name": "Get Weather Values",
-    "func": "var weather = msg.payload;\n\nvar inHG_to_hPa = 33.8638866667;\n//var adjust_sensor = -48 //100.326;\n//var hPA_to_inHG = 0.02952998307;\n\nvar pressure = global.get(\"pressure\");\nvar temperature = global.get(\"temperature\");\nvar humidity = global.get(\"humidity\");\nvar lat = global.get(\"lat\");\nvar lng = global.get(\"lng\");\nvar altitude = global.get(\"alt\");\n\n// Conver to hPA if pressure is in inHg mode.\nif (global.get(\"Toggle_units\") == false) {\n    pressure = pressure * inHG_to_hPa;\n}\n\nmsg.query = \"insert into weatherdata (altitude, pressure, temperature, humidity, lat, lng) values (\" + altitude + \",\" + pressure.toFixed(2)  + \",\" +  temperature + \",\" + humidity + \",\" + lat + \",\" + lng + \");\"\n\nreturn msg;",
+    "func": "function stationAltitudeFt() {\n    var value = env.get(\"STATION_ALTITUDE_FT\");\n    var n = (typeof value === \"number\") ? value : parseFloat(value);\n    return Number.isFinite(n) ? n : 789.3;\n}\nvar weather = msg.payload;\n\nvar inHG_to_hPa = 33.8638866667;\n//var adjust_sensor = -48 //100.326;\n//var hPA_to_inHG = 0.02952998307;\n\nvar pressure = global.get(\"pressure\");\nvar temperature = global.get(\"temperature\");\nvar humidity = global.get(\"humidity\");\nvar lat = global.get(\"lat\");\nvar lng = global.get(\"lng\");\nvar altitude = stationAltitudeFt();\nglobal.set(\"alt\", altitude);\n\n// Conver to hPA if pressure is in inHg mode.\nif (global.get(\"Toggle_units\") == false) {\n    pressure = pressure * inHG_to_hPa;\n}\n\nmsg.query = \"insert into weatherdata (altitude, pressure, temperature, humidity, lat, lng) values (\" + altitude + \",\" + pressure.toFixed(2)  + \",\" +  temperature + \",\" + humidity + \",\" + lat + \",\" + lng + \");\"\n\nreturn msg;",
     "outputs": 1,
     "noerr": 0,
     "initialize": "",
@@ -379,7 +399,7 @@
     "once": false,
     "onceDelay": 0.1,
     "topic": "",
-    "payload": "{\"lat\":34.76543,\"lng\":-113.876543,\"alt\":2942}",
+    "payload": "{\"lat\":34.76543,\"lng\":-113.876543,\"alt\":789.3}",
     "payloadType": "json",
     "x": 110,
     "y": 40,
@@ -410,7 +430,7 @@
     "type": "function",
     "z": "e957afae9c5319c9",
     "name": "function 1",
-    "func": "global.set(\"lat\", msg.payload.lat);\nglobal.set(\"lng\", msg.payload.lng);\nglobal.set(\"alt\", msg.payload.lng);\nreturn msg;",
+    "func": "function stationAltitudeFt() {\n    var value = env.get(\"STATION_ALTITUDE_FT\");\n    var n = (typeof value === \"number\") ? value : parseFloat(value);\n    return Number.isFinite(n) ? n : 789.3;\n}\nglobal.set(\"lat\", msg.payload.lat);\nglobal.set(\"lng\", msg.payload.lng);\nglobal.set(\"alt\", stationAltitudeFt());\nreturn msg;",
     "outputs": 1,
     "noerr": 0,
     "initialize": "",
@@ -464,7 +484,7 @@
     "type": "function",
     "z": "e957afae9c5319c9",
     "name": "function 2",
-    "func": "global.set(\"lat\", msg.payload.lat);\nglobal.set(\"lng\", msg.payload.lng);\nglobal.set(\"alt\", msg.payload.alt);\nglobal.set(\"Toggle_units\", false);\nreturn msg;",
+    "func": "function stationAltitudeFt() {\n    var value = env.get(\"STATION_ALTITUDE_FT\");\n    var n = (typeof value === \"number\") ? value : parseFloat(value);\n    return Number.isFinite(n) ? n : 789.3;\n}\nglobal.set(\"lat\", msg.payload.lat);\nglobal.set(\"lng\", msg.payload.lng);\nglobal.set(\"alt\", stationAltitudeFt());\nglobal.set(\"Toggle_units\", false);\nreturn msg;",
     "outputs": 1,
     "noerr": 0,
     "initialize": "",
@@ -515,7 +535,7 @@
     "id": "a27ba91b01ed0d7c",
     "type": "inject",
     "z": "e957afae9c5319c9",
-    "name": "",
+    "name": "Set Station Altitude",
     "props": [
       {
         "p": "payload"
@@ -527,8 +547,8 @@
     ],
     "repeat": "",
     "crontab": "",
-    "once": false,
-    "onceDelay": 0.1,
+    "once": true,
+    "onceDelay": 0.5,
     "topic": "",
     "payload": "",
     "payloadType": "date",
@@ -545,8 +565,8 @@
     "type": "ui-gauge",
     "z": "e957afae9c5319c9",
     "name": "",
-    "group": "6dd2fb88d99ba040",
-    "order": 4,
+    "group": "a7c1e4b90d2f3856",
+    "order": 2,
     "width": 6,
     "height": 6,
     "gtype": "gauge-34",
@@ -618,7 +638,7 @@
     "type": "function",
     "z": "e957afae9c5319c9",
     "name": "function 3",
-    "func": "msg.payload = global.get(\"alt\");\nreturn msg;",
+    "func": "function stationAltitudeFt() {\n    var value = env.get(\"STATION_ALTITUDE_FT\");\n    var n = (typeof value === \"number\") ? value : parseFloat(value);\n    return Number.isFinite(n) ? n : 789.3;\n}\nvar altitude = global.get(\"alt\");\nif (typeof altitude !== \"number\" || !Number.isFinite(altitude)) {\n    altitude = stationAltitudeFt();\n    global.set(\"alt\", altitude);\n}\nmsg.payload = altitude;\nreturn msg;",
     "outputs": 1,
     "noerr": 0,
     "initialize": "",
@@ -743,7 +763,7 @@
     "type": "ui-text",
     "z": "e957afae9c5319c9",
     "group": "6dd2fb88d99ba040",
-    "order": 14,
+    "order": 12,
     "width": 10,
     "height": 1,
     "name": "",
@@ -893,7 +913,7 @@
     "type": "function",
     "z": "e957afae9c5319c9",
     "name": "Set Global Weather Vars",
-    "func": "\nvar inHG_to_hPa = 33.8638866667;\nvar adjust_sensor = -48 //100.326;\nvar hPA_to_inHG = 0.02952998307;\nvar correction_factor = 32.5 //correction factor to OWM value\nvar pressure = msg.payload.pressure + adjust_sensor;\nvar adj_pressure = 0.0;\nvar temperature = msg.payload.temperature;\nvar humidity = msg.payload.humidity;\nvar altitude = global.get(\"alt\");\nvar unit_text = \"hPa\";\nvar control = { \"min\": 25, \"max\": 35 };\n\n// Calc inHG delta adjustment \n//  .06 inHG for every 50 ft above sea level\nvar inHG_delta = altitude / 50 * .06;\n\n// Normalize hPa reading to sea level reading\nvar hPa_delta = inHG_delta * inHG_to_hPa;\n\n// Normalize adjust hPA to altitude reading, limit decimal places\nadj_pressure = pressure + hPa_delta + correction_factor; //ADD CORRECTION FACTOR\n\nif (context.global.get(\"Toggle_units\") == true) {\n    unit_text = \"hPa\";\n    control = { \"min\": 800, \"max\": 1200 };\n}\nelse {\n    adj_pressure = adj_pressure * hPA_to_inHG ;\n    pressure = (pressure + correction_factor) * hPA_to_inHG\n    unit_text = \"inHg\";\n    control = { \"min\": 25, \"max\": 35 };\n}\n\n// set global pressure and adj_pressure\nglobal.set(\"pressure\", parseFloat(pressure.toFixed(2)));\nglobal.set(\"adj_pressure\", parseFloat(adj_pressure.toFixed(2)))\nglobal.set(\"temperature\", parseFloat(temperature.toFixed(1)));\nglobal.set(\"humidity\", parseFloat(humidity.toFixed(2)));\nglobal.set(\"ui_control\", control);\n\nmsg.payload.pressure = parseFloat(pressure.toFixed(2));\nmsg.payload.adj_pressure = parseFloat(adj_pressure.toFixed(2));\nmsg.payload.temperature = parseFloat(temperature.toFixed(1));\nmsg.payload.humidity = parseFloat(humidity.toFixed(2));\nmsg.ui_control = control;\n\n\nreturn msg;",
+    "func": "function stationAltitudeFt() {\n    var value = env.get(\"STATION_ALTITUDE_FT\");\n    var n = (typeof value === \"number\") ? value : parseFloat(value);\n    return Number.isFinite(n) ? n : 789.3;\n}\n\nvar inHG_to_hPa = 33.8638866667;\nvar adjust_sensor = -48 //100.326;\nvar hPA_to_inHG = 0.02952998307;\nvar correction_factor = 32.5 //correction factor to OWM value\nvar pressure = msg.payload.pressure + adjust_sensor;\nvar adj_pressure = 0.0;\nvar temperature = msg.payload.temperature;\nvar humidity = msg.payload.humidity;\nvar altitude = stationAltitudeFt();\nglobal.set(\"alt\", altitude);\nvar unit_text = \"hPa\";\nvar control = { \"min\": 25, \"max\": 35 };\n\n// Calc inHG delta adjustment \n//  .06 inHG for every 50 ft above sea level\nvar inHG_delta = altitude / 50 * .06;\n\n// Normalize hPa reading to sea level reading\nvar hPa_delta = inHG_delta * inHG_to_hPa;\n\n// Normalize adjust hPA to altitude reading, limit decimal places\nadj_pressure = pressure + hPa_delta + correction_factor; //ADD CORRECTION FACTOR\n\nif (context.global.get(\"Toggle_units\") == true) {\n    unit_text = \"hPa\";\n    control = { \"min\": 800, \"max\": 1200 };\n}\nelse {\n    adj_pressure = adj_pressure * hPA_to_inHG ;\n    pressure = (pressure + correction_factor) * hPA_to_inHG\n    unit_text = \"inHg\";\n    control = { \"min\": 25, \"max\": 35 };\n}\n\n// set global pressure and adj_pressure\nglobal.set(\"pressure\", parseFloat(pressure.toFixed(2)));\nglobal.set(\"adj_pressure\", parseFloat(adj_pressure.toFixed(2)))\nglobal.set(\"temperature\", parseFloat(temperature.toFixed(1)));\nglobal.set(\"humidity\", parseFloat(humidity.toFixed(2)));\nglobal.set(\"ui_control\", control);\n\nmsg.payload.pressure = parseFloat(pressure.toFixed(2));\nmsg.payload.adj_pressure = parseFloat(adj_pressure.toFixed(2));\nmsg.payload.temperature = parseFloat(temperature.toFixed(1));\nmsg.payload.humidity = parseFloat(humidity.toFixed(2));\nmsg.ui_control = control;\n\n\nreturn msg;",
     "outputs": 1,
     "noerr": 0,
     "initialize": "",
@@ -954,7 +974,7 @@
     "type": "function",
     "z": "e957afae9c5319c9",
     "name": "Add Altitude",
-    "func": "global.set(\"alt\", 2943.1);\nmsg.payload = 2943.1;\nreturn msg;",
+    "func": "function stationAltitudeFt() {\n    var value = env.get(\"STATION_ALTITUDE_FT\");\n    var n = (typeof value === \"number\") ? value : parseFloat(value);\n    return Number.isFinite(n) ? n : 789.3;\n}\nvar altitude = stationAltitudeFt();\nglobal.set(\"alt\", altitude);\nmsg.payload = altitude;\nreturn msg;",
     "outputs": 1,
     "noerr": 0,
     "initialize": "",
@@ -964,7 +984,8 @@
     "y": 960,
     "wires": [
       [
-        "4c03ed8a1d95ea76"
+        "4c03ed8a1d95ea76",
+        "7ebea0f35d88142f"
       ]
     ]
   },
@@ -972,11 +993,11 @@
     "id": "48185b58d54f8dcb",
     "type": "inject",
     "z": "e957afae9c5319c9",
-    "name": "",
+    "name": "Load 4-day Weather History",
     "props": [
       {
         "p": "query",
-        "v": "select concat('{\"x\": ', extract(epoch from timelog) , ', \"y\": ' , pressure , '}') from weatherdata;",
+        "v": "select extract(epoch from timelog) * 1000 as timestamp, temperature, humidity, indoor_humidity, indoor_temp_hallway, indoor_temp_main_floor, indoor_temp_bedroom from public.weatherdata where timelog >= now() - interval '4 days' order by timelog asc",
         "vt": "str"
       },
       {
@@ -986,9 +1007,9 @@
     ],
     "repeat": "",
     "crontab": "",
-    "once": false,
-    "onceDelay": 0.1,
-    "topic": "Pressure",
+    "once": true,
+    "onceDelay": 2,
+    "topic": "History",
     "x": 380,
     "y": 1140,
     "wires": [
@@ -1038,7 +1059,7 @@
     "id": "c026f975443ca95e",
     "type": "digitaloak-postgresql-query",
     "z": "e957afae9c5319c9",
-    "name": "",
+    "name": "Weather History Query",
     "server": "b6d92e0a600e272b",
     "inputs": 1,
     "outputs": 1,
@@ -1046,7 +1067,30 @@
     "y": 1140,
     "wires": [
       [
+        "b8d2f5c01e3a4967",
         "09767e7740f6e227"
+      ]
+    ]
+  },
+  {
+    "id": "b8d2f5c01e3a4967",
+    "type": "function",
+    "z": "e957afae9c5319c9",
+    "name": "Load Chart History",
+    "func": "function finite(value) {\n    if (value === null || value === undefined || value === \"\") {\n        return null;\n    }\n    var n = typeof value === \"number\" ? value : parseFloat(value);\n    return Number.isFinite(n) ? n : null;\n}\nfunction timestampMs(row) {\n    if (row.timestamp !== null && row.timestamp !== undefined && row.timestamp !== \"\") {\n        var n = Number(row.timestamp);\n        if (Number.isFinite(n)) {\n            return n < 1e12 ? n * 1000 : n;\n        }\n    }\n    if (row.timelog) {\n        var parsed = new Date(row.timelog).getTime();\n        if (Number.isFinite(parsed)) {\n            return parsed;\n        }\n    }\n    return null;\n}\nfunction addPoint(list, topic, value, timestamp) {\n    var n = finite(value);\n    if (n === null || timestamp === null) {\n        return;\n    }\n    list.push({ topic: topic, payload: n, timestamp: timestamp });\n}\n\nvar rows = [];\nif (msg.payload && Array.isArray(msg.payload.rows)) {\n    rows = msg.payload.rows;\n} else if (Array.isArray(msg.payload)) {\n    rows = msg.payload;\n}\n\nvar temperatures = [];\nvar humidities = [];\nfor (var i = 0; i < rows.length; i++) {\n    var row = rows[i] || {};\n    var timestamp = timestampMs(row);\n    addPoint(temperatures, \"Outdoor\", row.temperature, timestamp);\n    addPoint(temperatures, \"Hallway\", row.indoor_temp_hallway, timestamp);\n    addPoint(temperatures, \"Main Floor\", row.indoor_temp_main_floor, timestamp);\n    addPoint(temperatures, \"Bedroom\", row.indoor_temp_bedroom, timestamp);\n    addPoint(humidities, \"Outdoor\", row.humidity, timestamp);\n    addPoint(humidities, \"Indoor\", row.indoor_humidity, timestamp);\n}\n\n// Replace loads every series together. Live MQTT/HTTP points use action append\n// so an outdoor or indoor update cannot wipe the other series.\nreturn [\n    { action: \"replace\", topic: \"Temperature History\", payload: temperatures },\n    { action: \"replace\", topic: \"Humidity History\", payload: humidities }\n];",
+    "outputs": 2,
+    "noerr": 0,
+    "initialize": "",
+    "finalize": "",
+    "libs": [],
+    "x": 860,
+    "y": 1140,
+    "wires": [
+      [
+        "109c0ed6bd3eb8b9"
+      ],
+      [
+        "90ba46d7d4d368e5"
       ]
     ]
   },
@@ -1072,7 +1116,7 @@
     "type": "function",
     "z": "e957afae9c5319c9",
     "name": "Chart Humidity",
-    "func": "var inHG_to_hPa = 33.8638866667;\n\nvar humidity = global.get(\"humidity\");\n\n// { topic: \"temperature\", payload: 22 }\nmsg.payload =  parseFloat(humidity.toFixed(2));\nmsg.topic = \"Humidity\";\n\nreturn msg;",
+    "func": "var humidity = global.get(\"humidity\");\nif (typeof humidity !== \"number\" || !Number.isFinite(humidity)) {\n    return null;\n}\nmsg.action = \"append\";\nmsg.topic = \"Outdoor\";\nmsg.payload = {\n    topic: \"Outdoor\",\n    payload: parseFloat(humidity.toFixed(2)),\n    timestamp: Date.now()\n};\nreturn msg;",
     "outputs": 1,
     "noerr": 0,
     "initialize": "",
@@ -1093,7 +1137,7 @@
     "group": "6dd2fb88d99ba040",
     "name": "",
     "label": "Pressure",
-    "order": 11,
+    "order": 10,
     "chartType": "line",
     "category": "topic",
     "categoryType": "msg",
@@ -1152,26 +1196,26 @@
     "group": "6dd2fb88d99ba040",
     "name": "",
     "label": "Humidity",
-    "order": 12,
+    "order": 9,
     "chartType": "line",
     "category": "topic",
-    "categoryType": "msg",
+    "categoryType": "property",
     "xAxisLabel": "",
-    "xAxisProperty": "",
-    "xAxisPropertyType": "timestamp",
+    "xAxisProperty": "timestamp",
+    "xAxisPropertyType": "property",
     "xAxisType": "time",
     "xAxisFormat": "{M}/{d} - {HH}:{mm}:{ss}",
     "xAxisFormatType": "custom",
     "yAxisLabel": "",
     "yAxisProperty": "payload",
-    "yAxisPropertyType": "msg",
+    "yAxisPropertyType": "property",
     "ymin": "",
     "ymax": "",
     "action": "append",
     "stackSeries": false,
     "pointShape": "circle",
     "pointRadius": 0,
-    "showLegend": false,
+    "showLegend": true,
     "removeOlder": 4,
     "removeOlderUnit": "86400",
     "removeOlderPoints": "",
@@ -1209,13 +1253,13 @@
     "type": "ui-gauge",
     "z": "e957afae9c5319c9",
     "name": "",
-    "group": "6dd2fb88d99ba040",
-    "order": 3,
+    "group": "a7c1e4b90d2f3856",
+    "order": 1,
     "width": 6,
     "height": 6,
     "gtype": "gauge-34",
     "gstyle": "needle",
-    "title": "Temperature",
+    "title": "Outdoor Temperature",
     "units": "°F",
     "prefix": "",
     "suffix": "°F",
@@ -1259,8 +1303,8 @@
     "id": "1e834a014ba7b585",
     "type": "function",
     "z": "e957afae9c5319c9",
-    "name": "Chart Humidity",
-    "func": "var inHG_to_hPa = 33.8638866667;\n\nvar temperature = global.get(\"temperature\");\n\n// { topic: \"temperature\", payload: 22 }\nmsg.payload = parseFloat(temperature.toFixed(2));\nmsg.topic = \"Temperature\";\n\nreturn msg;",
+    "name": "Chart Temperature",
+    "func": "var temperature = global.get(\"temperature\");\nif (typeof temperature !== \"number\" || !Number.isFinite(temperature)) {\n    return null;\n}\nmsg.action = \"append\";\nmsg.topic = \"Outdoor\";\nmsg.payload = {\n    topic: \"Outdoor\",\n    payload: parseFloat(temperature.toFixed(2)),\n    timestamp: Date.now()\n};\nreturn msg;",
     "outputs": 1,
     "noerr": 0,
     "initialize": "",
@@ -1281,26 +1325,26 @@
     "group": "6dd2fb88d99ba040",
     "name": "",
     "label": "Temperature",
-    "order": 10,
+    "order": 8,
     "chartType": "line",
     "category": "topic",
-    "categoryType": "msg",
+    "categoryType": "property",
     "xAxisLabel": "",
-    "xAxisProperty": "",
-    "xAxisPropertyType": "timestamp",
+    "xAxisProperty": "timestamp",
+    "xAxisPropertyType": "property",
     "xAxisType": "time",
     "xAxisFormat": "{M}/{d} - {HH}:{mm}:{ss}",
     "xAxisFormatType": "custom",
     "yAxisLabel": "",
     "yAxisProperty": "payload",
-    "yAxisPropertyType": "msg",
+    "yAxisPropertyType": "property",
     "ymin": "",
     "ymax": "",
     "action": "append",
     "stackSeries": false,
     "pointShape": "circle",
     "pointRadius": 0,
-    "showLegend": false,
+    "showLegend": true,
     "removeOlder": 4,
     "removeOlderUnit": "86400",
     "removeOlderPoints": "",
@@ -1389,7 +1433,7 @@
     "page": "",
     "ui": "",
     "name": "Weather status",
-    "order": 5,
+    "order": 3,
     "width": 2,
     "height": 2,
     "head": "",
@@ -1449,7 +1493,7 @@
     "type": "ui-text",
     "z": "e957afae9c5319c9",
     "group": "6dd2fb88d99ba040",
-    "order": 6,
+    "order": 4,
     "width": 5,
     "height": 2,
     "name": "",
@@ -1508,20 +1552,6 @@
     "wires": [
       []
     ]
-  },
-  {
-    "id": "c8a1d4e70b2f3951",
-    "type": "ui-group",
-    "name": "Indoor Weather",
-    "page": "628ef8144d99a970",
-    "width": 12,
-    "height": 1,
-    "order": 2,
-    "showTitle": true,
-    "className": "",
-    "visible": true,
-    "disabled": false,
-    "groupType": "default"
   },
   {
     "id": "d9b2e5f81c304a62",
@@ -1670,9 +1700,9 @@
     "id": "e6295c6f83071bd9",
     "type": "ui-text",
     "z": "e957afae9c5319c9",
-    "group": "c8a1d4e70b2f3951",
-    "order": 1,
-    "width": 12,
+    "group": "6dd2fb88d99ba040",
+    "order": 6,
+    "width": 6,
     "height": 3,
     "name": "",
     "label": "Indoor Humidity",
@@ -1693,8 +1723,8 @@
     "type": "ui-gauge",
     "z": "e957afae9c5319c9",
     "name": "",
-    "group": "c8a1d4e70b2f3951",
-    "order": 2,
+    "group": "a7c1e4b90d2f3856",
+    "order": 3,
     "width": 4,
     "height": 6,
     "gtype": "gauge-34",
@@ -1744,8 +1774,8 @@
     "type": "ui-gauge",
     "z": "e957afae9c5319c9",
     "name": "",
-    "group": "c8a1d4e70b2f3951",
-    "order": 3,
+    "group": "a7c1e4b90d2f3856",
+    "order": 4,
     "width": 4,
     "height": 6,
     "gtype": "gauge-34",
@@ -1795,8 +1825,8 @@
     "type": "ui-gauge",
     "z": "e957afae9c5319c9",
     "name": "",
-    "group": "c8a1d4e70b2f3951",
-    "order": 4,
+    "group": "a7c1e4b90d2f3856",
+    "order": 5,
     "width": 4,
     "height": 6,
     "gtype": "gauge-34",
@@ -1845,10 +1875,10 @@
     "id": "2a6390a3c7415f1d",
     "type": "ui-text",
     "z": "e957afae9c5319c9",
-    "group": "c8a1d4e70b2f3951",
-    "order": 5,
-    "width": 12,
-    "height": 1,
+    "group": "6dd2fb88d99ba040",
+    "order": 7,
+    "width": 6,
+    "height": 3,
     "name": "",
     "label": "Indoor Updated Last",
     "layout": "row-left",
@@ -1868,7 +1898,7 @@
     "type": "function",
     "z": "e957afae9c5319c9",
     "name": "Chart Indoor Temperatures",
-    "func": "var series = [\n    [\"Hallway\", global.get(\"indoor_temp_hallway\")],\n    [\"Main Floor\", global.get(\"indoor_temp_main_floor\")],\n    [\"Bedroom\", global.get(\"indoor_temp_bedroom\")]\n];\nvar out = [];\nfor (var i = 0; i < series.length; i++) {\n    var value = series[i][1];\n    if (typeof value === \"number\" && Number.isFinite(value)) {\n        var point = RED.util.cloneMessage(msg);\n        point.topic = series[i][0];\n        point.payload = value;\n        out.push(point);\n    }\n}\nreturn [out];",
+    "func": "var series = [\n    [\"Hallway\", global.get(\"indoor_temp_hallway\")],\n    [\"Main Floor\", global.get(\"indoor_temp_main_floor\")],\n    [\"Bedroom\", global.get(\"indoor_temp_bedroom\")]\n];\nvar now = Date.now();\nvar out = [];\nfor (var i = 0; i < series.length; i++) {\n    var value = series[i][1];\n    if (typeof value === \"number\" && Number.isFinite(value)) {\n        var point = RED.util.cloneMessage(msg);\n        point.action = \"append\";\n        point.topic = series[i][0];\n        point.payload = {\n            topic: series[i][0],\n            payload: value,\n            timestamp: now\n        };\n        out.push(point);\n    }\n}\nreturn [out];",
     "outputs": 1,
     "noerr": 0,
     "initialize": "",
@@ -1878,67 +1908,8 @@
     "y": 1420,
     "wires": [
       [
-        "4c85b2c5e963713f"
+        "109c0ed6bd3eb8b9"
       ]
-    ]
-  },
-  {
-    "id": "4c85b2c5e963713f",
-    "type": "ui-chart",
-    "z": "e957afae9c5319c9",
-    "group": "c8a1d4e70b2f3951",
-    "name": "",
-    "label": "Indoor Temperatures",
-    "order": 6,
-    "chartType": "line",
-    "category": "topic",
-    "categoryType": "msg",
-    "xAxisLabel": "",
-    "xAxisProperty": "",
-    "xAxisPropertyType": "timestamp",
-    "xAxisType": "time",
-    "xAxisFormat": "{M}/{d} - {HH}:{mm}:{ss}",
-    "xAxisFormatType": "custom",
-    "yAxisLabel": "",
-    "yAxisProperty": "payload",
-    "yAxisPropertyType": "msg",
-    "ymin": "",
-    "ymax": "",
-    "action": "append",
-    "stackSeries": false,
-    "pointShape": "circle",
-    "pointRadius": 0,
-    "showLegend": true,
-    "removeOlder": 4,
-    "removeOlderUnit": "86400",
-    "removeOlderPoints": "",
-    "colors": [
-      "#1f77b4",
-      "#ff7f0e",
-      "#2ca02c",
-      "#d62728",
-      "#9467bd",
-      "#8c564b",
-      "#e377c2",
-      "#7f7f7f",
-      "#bcbd22"
-    ],
-    "textColor": [
-      "#eeeeee"
-    ],
-    "textColorDefault": true,
-    "gridColor": [
-      "#555555"
-    ],
-    "gridColorDefault": true,
-    "width": 12,
-    "height": 8,
-    "className": "",
-    "interpolation": "smooth",
-    "x": 1480,
-    "y": 1420,
-    "wires": [
-      []
     ]
   },
   {
@@ -1946,7 +1917,7 @@
     "type": "function",
     "z": "e957afae9c5319c9",
     "name": "Chart Indoor Humidity",
-    "func": "var humidity = global.get(\"indoor_humidity\");\nif (typeof humidity !== \"number\" || !Number.isFinite(humidity)) {\n    return null;\n}\nmsg.topic = \"Indoor Humidity\";\nmsg.payload = humidity;\nreturn msg;",
+    "func": "var humidity = global.get(\"indoor_humidity\");\nif (typeof humidity !== \"number\" || !Number.isFinite(humidity)) {\n    return null;\n}\nmsg.action = \"append\";\nmsg.topic = \"Indoor\";\nmsg.payload = {\n    topic: \"Indoor\",\n    payload: humidity,\n    timestamp: Date.now()\n};\nreturn msg;",
     "outputs": 1,
     "noerr": 0,
     "initialize": "",
@@ -1956,67 +1927,8 @@
     "y": 1480,
     "wires": [
       [
-        "6ea7d4e70b859351"
+        "90ba46d7d4d368e5"
       ]
-    ]
-  },
-  {
-    "id": "6ea7d4e70b859351",
-    "type": "ui-chart",
-    "z": "e957afae9c5319c9",
-    "group": "c8a1d4e70b2f3951",
-    "name": "",
-    "label": "Indoor Humidity",
-    "order": 7,
-    "chartType": "line",
-    "category": "topic",
-    "categoryType": "msg",
-    "xAxisLabel": "",
-    "xAxisProperty": "",
-    "xAxisPropertyType": "timestamp",
-    "xAxisType": "time",
-    "xAxisFormat": "{M}/{d} - {HH}:{mm}:{ss}",
-    "xAxisFormatType": "custom",
-    "yAxisLabel": "",
-    "yAxisProperty": "payload",
-    "yAxisPropertyType": "msg",
-    "ymin": "",
-    "ymax": "",
-    "action": "append",
-    "stackSeries": false,
-    "pointShape": "circle",
-    "pointRadius": 0,
-    "showLegend": false,
-    "removeOlder": 4,
-    "removeOlderUnit": "86400",
-    "removeOlderPoints": "",
-    "colors": [
-      "#1f77b4",
-      "#ff7f0e",
-      "#2ca02c",
-      "#d62728",
-      "#9467bd",
-      "#8c564b",
-      "#e377c2",
-      "#7f7f7f",
-      "#bcbd22"
-    ],
-    "textColor": [
-      "#eeeeee"
-    ],
-    "textColorDefault": true,
-    "gridColor": [
-      "#555555"
-    ],
-    "gridColorDefault": true,
-    "width": 12,
-    "height": 8,
-    "className": "",
-    "interpolation": "smooth",
-    "x": 1480,
-    "y": 1480,
-    "wires": [
-      []
     ]
   }
 ]

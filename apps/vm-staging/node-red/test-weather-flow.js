@@ -122,6 +122,15 @@ if (!altitude || altitude.valueType !== "jsonata" || String(altitude.value).inde
   fail("altitude ui-text is not formatted in feet");
 }
 
+const tab = flow.find((node) => node.id === "e957afae9c5319c9");
+const stationAltEnv = ((tab && tab.env) || []).find((item) => item.name === "STATION_ALTITUDE_FT");
+if (!stationAltEnv || String(stationAltEnv.value) !== "789.3" || stationAltEnv.type !== "num") {
+  fail("flow env is missing the static 789.3 ft station altitude");
+}
+if (JSON.stringify(flow).indexOf("2943.1") !== -1 || JSON.stringify(flow).indexOf("2942") !== -1) {
+  fail("placeholder station altitude is still in the staging flow");
+}
+
 const pressureGauge = flow.find((node) => node.id === "cbb4ba7e0f920e45");
 if (!pressureGauge || pressureGauge.value !== "payload.adj_pressure") {
   fail("pressure gauge is not bound to payload.adj_pressure");
@@ -207,34 +216,78 @@ if (!insert || insert.type !== "digitaloak-postgresql-query" || insert.server !=
   fail("WeatherDataInsert is not wired to the WeatherData config node");
 }
 
-const indoorGroup = flow.find((node) => node.type === "ui-group" && node.name === "Indoor Weather");
-if (!indoorGroup || indoorGroup.page !== "628ef8144d99a970" || indoorGroup.width !== 12 || indoorGroup.order !== 2) {
-  fail("Indoor Weather group is missing or not on the Weather Data page");
+const gaugesGroup = flow.find((node) => node.type === "ui-group" && node.name === "Gauges");
+if (!gaugesGroup || gaugesGroup.page !== "628ef8144d99a970" || gaugesGroup.width !== 12 || gaugesGroup.order !== 1) {
+  fail("Gauges group is missing or is not first on the Weather Data page");
 }
 const outdoorGroup = flow.find((node) => node.id === "6dd2fb88d99ba040");
-if (!outdoorGroup || outdoorGroup.name !== "Weather Data") {
-  fail("existing outdoor Weather Data group changed");
+if (!outdoorGroup || outdoorGroup.name !== "Weather Data" || outdoorGroup.order !== 2) {
+  fail("Weather Data group is missing or is not below the gauges");
+}
+if (flow.some((node) => node.type === "ui-group" && node.order < gaugesGroup.order)) {
+  fail("another dashboard group is ordered above the gauges");
 }
 
-function widget(label, type) {
-  const node = flow.find((item) => item.group === indoorGroup.id && item.type === type && (item.label === label || item.title === label));
+const gauges = flow.filter((node) => node.type === "ui-gauge");
+if (gauges.length !== 5) {
+  fail("expected outdoor temperature, pressure, and three indoor gauges");
+}
+for (const gauge of gauges) {
+  if (gauge.group !== gaugesGroup.id) {
+    fail("gauge " + (gauge.title || gauge.id) + " is not in the top Gauges group");
+  }
+}
+const charts = flow.filter((node) => node.type === "ui-chart");
+if (charts.some((chart) => chart.group === gaugesGroup.id)) {
+  fail("a chart is still inside the Gauges group");
+}
+const weatherCharts = charts.filter((chart) => chart.group === outdoorGroup.id);
+if (weatherCharts.length !== 3) {
+  fail("Weather Data group must keep the combined temperature, combined humidity, and pressure charts");
+}
+const firstChartOrder = Math.min.apply(
+  null,
+  weatherCharts.map((chart) => chart.order)
+);
+const leftoverGauges = flow.filter((node) => node.type === "ui-gauge" && node.group === outdoorGroup.id);
+if (leftoverGauges.length) {
+  fail("a gauge is still below the charts in the Weather Data group");
+}
+
+function widgetByTitle(title, type) {
+  const node = flow.find((item) => item.type === type && (item.title === title || item.label === title));
   if (!node) {
-    fail("missing indoor widget " + type + " " + label);
+    fail("missing widget " + type + " " + title);
   }
   return node;
 }
-widget("Indoor Humidity", "ui-text");
-widget("Hallway (Thermostat)", "ui-gauge");
-widget("Main Floor", "ui-gauge");
-widget("Bedroom", "ui-gauge");
-widget("Indoor Updated Last", "ui-text");
-const indoorTempChart = widget("Indoor Temperatures", "ui-chart");
-if (indoorTempChart.showLegend !== true || indoorTempChart.chartType !== "line") {
-  fail("Indoor Temperatures chart must be a line chart with a legend");
+widgetByTitle("Outdoor Temperature", "ui-gauge");
+widgetByTitle("Barometric Pressure", "ui-gauge");
+widgetByTitle("Hallway (Thermostat)", "ui-gauge");
+widgetByTitle("Main Floor", "ui-gauge");
+widgetByTitle("Bedroom", "ui-gauge");
+widgetByTitle("Indoor Humidity", "ui-text");
+widgetByTitle("Indoor Updated Last", "ui-text");
+if (flow.some((node) => node.type === "ui-chart" && (node.label === "Indoor Temperatures" || node.label === "Indoor Humidity"))) {
+  fail("separate indoor temperature or humidity charts are still present");
 }
-const indoorHumChart = widget("Indoor Humidity", "ui-chart");
-if (indoorHumChart.chartType !== "line") {
-  fail("Indoor Humidity chart must be a line chart");
+
+const tempChart = widgetByTitle("Temperature", "ui-chart");
+const humChart = widgetByTitle("Humidity", "ui-chart");
+const pressureChart = widgetByTitle("Pressure", "ui-chart");
+if (tempChart.order >= firstChartOrder + 3 || humChart.order <= tempChart.order || pressureChart.order <= humChart.order) {
+  fail("combined temperature and humidity charts are not above the remaining charts");
+}
+for (const chart of [tempChart, humChart]) {
+  if (chart.group !== outdoorGroup.id || chart.chartType !== "line" || chart.showLegend !== true) {
+    fail(chart.label + " chart must be a labeled line chart on the Weather Data group");
+  }
+  if (chart.action !== "append") {
+    fail(chart.label + " chart must append live points so one series cannot wipe the others");
+  }
+  if (chart.categoryType !== "property" || chart.yAxisPropertyType !== "property" || chart.xAxisProperty !== "timestamp") {
+    fail(chart.label + " chart is not reading multi-series history points from each payload object");
+  }
 }
 
 const httpIn = flow.find((node) => node.type === "http in" && node.url === "/indoor-weather");
@@ -283,7 +336,7 @@ for (const key of ["indoor_humidity", "indoor_temp_hallway", "indoor_temp_main_f
 function cloneMessage(msg) {
   return JSON.parse(JSON.stringify(msg));
 }
-function runFunction(func, msg, globalStore) {
+function runFunction(func, msg, globalStore, envStore) {
   const global = {
     get: function (key) {
       return globalStore[key];
@@ -297,8 +350,13 @@ function runFunction(func, msg, globalStore) {
     warn: function () {},
     send: function () {},
   };
-  const runner = new Function("msg", "global", "node", "RED", func);
-  return runner(msg, global, node, { util: { cloneMessage: cloneMessage } });
+  const env = {
+    get: function (key) {
+      return envStore ? envStore[key] : undefined;
+    },
+  };
+  const runner = new Function("msg", "global", "node", "RED", "env", func);
+  return runner(msg, global, node, { util: { cloneMessage: cloneMessage } }, env);
 }
 
 const sample = {
@@ -377,19 +435,177 @@ if (String(dashOut[0].payload).indexOf("%") === -1) {
   fail("indoor humidity text is not formatted in %");
 }
 
+const outdoorTempFn = flow.find((node) => node.name === "Chart Temperature");
+const outdoorHumFn = flow.find((node) => node.name === "Chart Humidity" && wiresTo(node, humChart.id));
 const tempsFn = flow.find((node) => node.name === "Chart Indoor Temperatures");
 const humFn = flow.find((node) => node.name === "Chart Indoor Humidity");
+if (!outdoorTempFn || !outdoorHumFn || !tempsFn || !humFn) {
+  fail("live outdoor or indoor chart functions are missing");
+}
+if (!wiresTo(outdoorTempFn, tempChart.id) || !wiresTo(tempsFn, tempChart.id)) {
+  fail("outdoor and indoor temperatures are not wired to the combined Temperature chart");
+}
+if (!wiresTo(outdoorHumFn, humChart.id) || !wiresTo(humFn, humChart.id)) {
+  fail("outdoor and indoor humidity are not wired to the combined Humidity chart");
+}
+
+function assertLivePoint(msg, topic, value, label) {
+  if (!msg || msg.action !== "append") {
+    fail(label + " live chart point is not an append");
+  }
+  if (!msg.payload || msg.payload.topic !== topic || msg.payload.payload !== value || typeof msg.payload.timestamp !== "number") {
+    fail(label + " live chart point is not a labeled series object");
+  }
+}
+
+globals.temperature = 71.2;
+globals.humidity = 22.5;
+assertLivePoint(runFunction(outdoorTempFn.func, {}, globals), "Outdoor", 71.2, "outdoor temperature");
+assertLivePoint(runFunction(outdoorHumFn.func, {}, globals), "Outdoor", 22.5, "outdoor humidity");
+
 const tempPoints = runFunction(tempsFn.func, {}, globals);
 if (!Array.isArray(tempPoints) || !Array.isArray(tempPoints[0]) || tempPoints[0].length !== 3) {
   fail("indoor temperature chart function did not emit Hallway, Main Floor, and Bedroom");
 }
-const topics = tempPoints[0].map((point) => point.topic).sort().join(",");
+const topics = tempPoints[0].map((point) => point.payload && point.payload.topic).sort().join(",");
 if (topics !== "Bedroom,Hallway,Main Floor") {
   fail("indoor temperature chart topics drifted: " + topics);
 }
+for (const point of tempPoints[0]) {
+  if (point.action !== "append") {
+    fail("indoor temperature live point is not an append");
+  }
+}
 const humPoint = runFunction(humFn.func, {}, globals);
-if (!humPoint || humPoint.topic !== "Indoor Humidity" || humPoint.payload !== 39) {
-  fail("indoor humidity chart function did not emit Indoor Humidity");
+assertLivePoint(humPoint, "Indoor", 39, "indoor humidity");
+
+const historyInject = flow.find((node) => node.id === "48185b58d54f8dcb");
+const historyQuery = flow.find((node) => node.id === "c026f975443ca95e");
+const historyFn = flow.find((node) => node.name === "Load Chart History");
+if (!historyInject || historyInject.once !== true) {
+  fail("4-day history inject is missing or does not run on start");
+}
+const historySql = (((historyInject.props || []).find((prop) => prop.p === "query") || {}).v) || "";
+if (
+  historySql.indexOf("public.weatherdata") === -1 ||
+  historySql.indexOf("4 days") === -1 ||
+  historySql.indexOf("indoor_temp_hallway") === -1 ||
+  historySql.indexOf("indoor_humidity") === -1 ||
+  historySql.indexOf("temperature") === -1 ||
+  historySql.indexOf("humidity") === -1
+) {
+  fail("history query does not load 4 days of indoor and outdoor weatherdata");
+}
+if (!historyQuery || historyQuery.server !== "b6d92e0a600e272b" || !wiresTo(historyInject, historyQuery.id)) {
+  fail("history query is not wired through the WeatherData connection");
+}
+if (!historyFn || historyFn.outputs !== 2 || !wiresTo(historyQuery, historyFn.id)) {
+  fail("history query is not wired to the combined chart history loader");
+}
+if (!wiresTo(historyFn, tempChart.id) || !wiresTo(historyFn, humChart.id)) {
+  fail("history loader is not wired to both combined charts");
+}
+if (String(historyFn.func).indexOf('action: "replace"') === -1) {
+  fail("history loader does not replace each combined chart with the full series set");
+}
+
+const historyOut = runFunction(
+  historyFn.func,
+  {
+    payload: {
+      rows: [
+        {
+          timestamp: 1700000000000,
+          temperature: 70.1,
+          humidity: 21,
+          indoor_humidity: null,
+          indoor_temp_hallway: null,
+          indoor_temp_main_floor: null,
+          indoor_temp_bedroom: null,
+        },
+        {
+          timestamp: 1700000060000,
+          temperature: null,
+          humidity: null,
+          indoor_humidity: 39,
+          indoor_temp_hallway: 69.4,
+          indoor_temp_main_floor: 69.1,
+          indoor_temp_bedroom: 67.5,
+        },
+      ],
+    },
+  },
+  {}
+);
+if (!Array.isArray(historyOut) || historyOut.length !== 2) {
+  fail("history loader did not emit temperature and humidity replacements");
+}
+if (historyOut[0].action !== "replace" || historyOut[1].action !== "replace") {
+  fail("history loader must replace chart data rather than append a partial series");
+}
+const historyTempTopics = historyOut[0].payload.map((point) => point.topic).sort().join(",");
+if (historyTempTopics !== "Bedroom,Hallway,Main Floor,Outdoor") {
+  fail("temperature history is missing a combined series: " + historyTempTopics);
+}
+const historyHumTopics = historyOut[1].payload.map((point) => point.topic).sort().join(",");
+if (historyHumTopics !== "Indoor,Outdoor") {
+  fail("humidity history is missing a combined series: " + historyHumTopics);
+}
+if (historyOut[0].payload.some((point) => point.timestamp !== 1700000000000 && point.timestamp !== 1700000060000)) {
+  fail("temperature history points lost their timestamps");
+}
+
+const altitudeInject = flow.find((node) => node.id === "a27ba91b01ed0d7c");
+const addAltitude = flow.find((node) => node.id === "7489bb08f7eb8483");
+const showAltitude = flow.find((node) => node.id === "7ebea0f35d88142f");
+const outdoorInsert = flow.find((node) => node.id === "4a3ad02db8bb7754");
+const setGlobals = flow.find((node) => node.id === "3b65a4ae70602491");
+if (!altitudeInject || altitudeInject.once !== true || !wiresTo(altitudeInject, addAltitude.id)) {
+  fail("station altitude is not restored on flow start");
+}
+if (!addAltitude || !wiresTo(addAltitude, showAltitude.id) || !wiresTo(showAltitude, altitude.id)) {
+  fail("station altitude is not wired to the dashboard Altitude widget");
+}
+if (
+  String(addAltitude.func).indexOf('env.get("STATION_ALTITUDE_FT")') === -1 ||
+  String(addAltitude.func).indexOf("789.3") === -1 ||
+  String(outdoorInsert.func).indexOf("stationAltitudeFt()") === -1 ||
+  String(setGlobals.func).indexOf("stationAltitudeFt()") === -1
+) {
+  fail("station altitude is not read from the flow env with a 789.3 ft default");
+}
+
+const altitudeGlobals = {};
+const started = runFunction(addAltitude.func, { payload: Date.now() }, altitudeGlobals, { STATION_ALTITUDE_FT: 789.3 });
+if (!started || started.payload !== 789.3 || altitudeGlobals.alt !== 789.3) {
+  fail("startup altitude function did not store 789.3 ft");
+}
+const displayed = runFunction(showAltitude.func, {}, altitudeGlobals, { STATION_ALTITUDE_FT: 789.3 });
+if (!displayed || displayed.payload !== 789.3) {
+  fail("altitude display function did not emit 789.3 ft");
+}
+const defaulted = runFunction(addAltitude.func, {}, {}, {});
+if (!defaulted || defaulted.payload !== 789.3) {
+  fail("missing flow env did not fall back to the 789.3 ft default");
+}
+
+const insertGlobals = {
+  pressure: 29.9,
+  temperature: 71.2,
+  humidity: 22.5,
+  lat: 34.76543,
+  lng: -113.876543,
+  Toggle_units: false,
+};
+const outdoorRow = runFunction(outdoorInsert.func, { payload: {} }, insertGlobals, { STATION_ALTITUDE_FT: 789.3 });
+if (!outdoorRow || String(outdoorRow.query).indexOf("values (789.3,") === -1) {
+  fail("outdoor weatherdata insert did not use the static 789.3 ft altitude");
+}
+if (insertGlobals.alt !== 789.3) {
+  fail("outdoor insert did not cache the static station altitude");
+}
+if (String(store.func).indexOf("altitude") !== -1) {
+  fail("indoor weatherdata insert should stay independent of station altitude");
 }
 
 if (!Array.isArray(baseFlow) || baseFlow.length !== 66) {
