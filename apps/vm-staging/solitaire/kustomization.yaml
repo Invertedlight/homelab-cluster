@@ -1,13 +1,54 @@
-# Staging-only Solitaire PWA. Production apps/skynet does not list this
-# directory. Image tag is pinned here so Renovate can open a staging PR.
+# Staging Solitaire. Shared Deployment, Service, and Namespace come from
+# apps/base/solitaire. This overlay keeps the staging hostname, worker
+# scheduling, and image pin so Renovate can update staging first.
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 namespace: solitaire
 resources:
-  - namespace.yaml
-  - deployment.yaml
-  - service.yaml
+  - ../../base/solitaire/
   - ingress.yaml
+patches:
+  - target:
+      version: v1
+      kind: Namespace
+      name: solitaire
+    patch: |-
+      - op: add
+        path: /metadata/labels/app.kubernetes.io~1part-of
+        value: vm-staging
+  - target:
+      group: apps
+      version: v1
+      kind: Deployment
+      name: solitaire
+    patch: |-
+      - op: replace
+        path: /spec/template/spec/affinity
+        value:
+          nodeAffinity:
+            requiredDuringSchedulingIgnoredDuringExecution:
+              nodeSelectorTerms:
+                - matchExpressions:
+                    - key: node-role.kubernetes.io/control-plane
+                      operator: DoesNotExist
+      - op: add
+        path: /spec/template/metadata/labels/homelab.jameshomelab.org~1schedule
+        value: vm-staging
+      - op: add
+        path: /spec/template/spec/topologySpreadConstraints
+        value:
+          - maxSkew: 1
+            topologyKey: kubernetes.io/hostname
+            whenUnsatisfiable: DoNotSchedule
+            labelSelector:
+              matchLabels:
+                homelab.jameshomelab.org/schedule: vm-staging
+# Staging version pin. It matches the base today. It exists so Renovate can
+# open a staging- PR that updates staging first.
+# After staging passes, the production- PR bumps the base to the same
+# value. Keeping this pin afterwards is recommended: the next update then
+# also lands on staging first. Removing it once the two match makes staging
+# follow the base again. See docs/plans/vm-staging-apps.md.
 images:
   - name: ghcr.io/invertedlight/solitaire
     newTag: "0.1.0"

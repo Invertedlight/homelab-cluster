@@ -35,5 +35,7 @@ Operational guides and migration records for the homelab cluster. Migration reco
 - [Kured reboot grace for NodeDown](node-reboot-alerts.md)
 - [Node-RED flows and palette packages](../apps/base/node-red/README.md)
 - [Home Assistant on vm-staging](../apps/vm-staging/home-assistant/README.md)
+- [Solitaire](../apps/base/solitaire/README.md)
+- [Tower of Hanoi](../apps/base/tower-of-hanoi/README.md)
 - [Weekly Ubuntu OS updates (unattended-upgrades + kured)](os-updates.md)
 - [Homelab Weekly OS Updates Runbook (Word)](Homelab_Weekly_OS_Updates_Runbook.docx)

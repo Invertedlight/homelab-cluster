@@ -1,0 +1,9 @@
+# Production Solitaire. Shared Deployment, Service, and Namespace come from
+# apps/base/solitaire. Image tag lives in that base so Renovate can open a
+# production PR after staging has tested the same version.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: solitaire
+resources:
+  - ../../base/solitaire/
+  - ingress.yaml

@@ -1,6 +1,6 @@
 # Solitaire on vm-staging
 
-This directory is staging-only. Flux applies it from `apps/vm-staging`. Production `apps/skynet` and `apps/base` do not include it.
+This overlay builds `apps/base/solitaire`, then keeps the staging hostname, worker scheduling, and image pin. Production (`apps/skynet/solitaire`) uses the same base with host `solitaire.jameshomelab.org`.
 
 The container is the static PWA from private repo `Invertedlight/games` (`solitaire/`). nginx-unprivileged serves HTTP on port 8080 as UID 101. `GET /healthz` returns 200. There is no database, PVC, or application Secret.
 
@@ -26,18 +26,4 @@ Cloudflare, on tunnel `vm-staging` (not in this repo):
 
 Pinned tag: `ghcr.io/invertedlight/solitaire:0.1.0`
 
-`Invertedlight/games` does not yet publish this image. Until that workflow exists and tag `0.1.0` is on GHCR, the pod stays in `ImagePullBackOff` and Flux Kustomization `apps` stays unready (`wait: true`).
-
-The games repo is private, so the GHCR package is private by default. Create pull Secret `ghcr-pull` in this namespace before the Deployment is applied. The example file `ghcr-pull.secret.yaml.example` is not applied. A PAT with `read:packages` is enough. Do not commit the token.
-
-If the package is later made public, the pull Secret is unused and can be left in place.
-
-## GitHub Actions in Invertedlight/games
-
-Add a workflow that builds `solitaire/Dockerfile` with context `solitaire/` and pushes:
-
-- `ghcr.io/invertedlight/solitaire:0.1.0` (or the tag this overlay pins)
-- `ghcr.io/invertedlight/solitaire:latest` on `main`
-- the git SHA tag
-
-`packages: write` on `GITHUB_TOKEN` is enough to publish. After the first push, either keep the package private and create `ghcr-pull`, or set the package visibility to public.
+The shared image notes are in [apps/base/solitaire/README.md](../../base/solitaire/README.md). Create pull Secret `ghcr-pull` in this namespace on vm-staging before the Deployment is applied. The example file `ghcr-pull.secret.yaml.example` is not applied.

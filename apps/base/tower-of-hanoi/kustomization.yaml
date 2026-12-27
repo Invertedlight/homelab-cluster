@@ -1,0 +1,12 @@
+# Shared Tower of Hanoi PWA. Production apps/skynet and staging
+# apps/vm-staging both include this directory. Image tag is pinned here so
+# Renovate can open a production PR after staging has the same version.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - namespace.yaml
+  - deployment.yaml
+  - service.yaml
+images:
+  - name: ghcr.io/invertedlight/tower-of-hanoi
+    newTag: "0.1.0"

@@ -1,0 +1,27 @@
+# Production host. TLS is served by the Traefik TLSStore default
+# *.jameshomelab.org certificate. Cloudflare terminates HTTPS on tunnel
+# skynet; the wildcard route already sends *.jameshomelab.org to Traefik.
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: solitaire
+  annotations:
+    dashboard.jameshomelab.org/enable: "true"
+    dashboard.jameshomelab.org/name: "Solitaire"
+    dashboard.jameshomelab.org/description: "Klondike, Spider, and FreeCell"
+spec:
+  ingressClassName: traefik
+  tls:
+    - hosts:
+        - solitaire.jameshomelab.org
+  rules:
+    - host: solitaire.jameshomelab.org
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: solitaire
+                port:
+                  number: 8080
