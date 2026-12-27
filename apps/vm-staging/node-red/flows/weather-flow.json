@@ -1,0 +1,1512 @@
+[
+  {
+    "id": "e957afae9c5319c9",
+    "type": "tab",
+    "label": "Flow 1",
+    "disabled": false,
+    "info": "Weather Data on /ui is public and view-only on FlowFuse Dashboard 2.0. inHg and hPa are editor injects. Dashboard controls accept input only after the admin HTTP login.",
+    "env": []
+  },
+  {
+    "id": "ed4a450b9ac5ab42",
+    "type": "mqtt-broker",
+    "name": "ibm-mqisdp",
+    "broker": "localhost",
+    "port": "1883",
+    "clientid": "RecieveWeatherData",
+    "autoConnect": true,
+    "usetls": false,
+    "protocolVersion": "4",
+    "keepalive": "60",
+    "cleansession": true,
+    "birthTopic": "",
+    "birthQos": "0",
+    "birthPayload": "",
+    "birthMsg": {},
+    "closeTopic": "",
+    "closeQos": "0",
+    "closePayload": "",
+    "closeMsg": {},
+    "willTopic": "",
+    "willQos": "0",
+    "willPayload": "",
+    "willMsg": {},
+    "userProps": "",
+    "sessionExpiry": ""
+  },
+  {
+    "id": "b6d92e0a600e272b",
+    "type": "digitaloak-postgresql-connection-manager",
+    "name": "WeatherData",
+    "host": "localhost",
+    "port": "5432",
+    "database": "weather data",
+    "tls": "",
+    "use_tls": false,
+    "pool_max_clients": "10",
+    "pool_client_max_idle": "10000",
+    "client_query_timeout": "",
+    "client_statement_timeout": "",
+    "client_connection_timeout_millis": "",
+    "is_client_enabled": "1"
+  },
+  {
+    "id": "628ef8144d99a970",
+    "type": "ui-page",
+    "name": "Weather Data",
+    "ui": "9e04b297fd721364",
+    "path": "/weather",
+    "icon": "dashboard",
+    "layout": "grid",
+    "theme": "097479d2a7e4e001",
+    "breakpoints": [
+      {
+        "name": "Default",
+        "px": 0,
+        "cols": 3
+      },
+      {
+        "name": "Tablet",
+        "px": 576,
+        "cols": 6
+      },
+      {
+        "name": "Small Desktop",
+        "px": 768,
+        "cols": 9
+      },
+      {
+        "name": "Desktop",
+        "px": 1024,
+        "cols": 12
+      }
+    ],
+    "order": 1,
+    "className": "",
+    "visible": true,
+    "disabled": false
+  },
+  {
+    "id": "9e04b297fd721364",
+    "type": "ui-base",
+    "name": "Node-RED Dashboard",
+    "path": "/ui",
+    "appIcon": "",
+    "includeClientData": true,
+    "acceptsClientConfig": [
+      "ui-notification",
+      "ui-control"
+    ],
+    "showPathInSidebar": false,
+    "headerContent": "page",
+    "navigationStyle": "none",
+    "titleBarStyle": "default",
+    "showReconnectNotification": true,
+    "notificationDisplayTime": 1,
+    "showDisconnectNotification": true,
+    "allowInstall": false,
+    "allowDebugView": false
+  },
+  {
+    "id": "097479d2a7e4e001",
+    "type": "ui-theme",
+    "name": "Weather Dark",
+    "colors": {
+      "surface": "#333333",
+      "primary": "#097479",
+      "bgPage": "#111111",
+      "groupBg": "#333333",
+      "groupOutline": "#555555"
+    },
+    "sizes": {
+      "density": "default",
+      "pagePadding": "12px",
+      "groupGap": "12px",
+      "groupBorderRadius": "4px",
+      "widgetGap": "12px"
+    }
+  },
+  {
+    "id": "6dd2fb88d99ba040",
+    "type": "ui-group",
+    "name": "Weather Data",
+    "page": "628ef8144d99a970",
+    "width": 12,
+    "height": 1,
+    "order": 1,
+    "showTitle": true,
+    "className": "",
+    "visible": true,
+    "disabled": false,
+    "groupType": "default"
+  },
+  {
+    "id": "3cf0ddc0fadcaba8",
+    "type": "ui-spacer",
+    "z": "e957afae9c5319c9",
+    "group": "6dd2fb88d99ba040",
+    "name": "spacer",
+    "tooltip": "",
+    "order": 7,
+    "width": 5,
+    "height": 1,
+    "className": ""
+  },
+  {
+    "id": "9a304351a2553950",
+    "type": "ui-spacer",
+    "z": "e957afae9c5319c9",
+    "group": "6dd2fb88d99ba040",
+    "name": "spacer",
+    "tooltip": "",
+    "order": 9,
+    "width": 5,
+    "height": 1,
+    "className": ""
+  },
+  {
+    "id": "85b28b4eff423005",
+    "type": "ui-spacer",
+    "z": "e957afae9c5319c9",
+    "group": "6dd2fb88d99ba040",
+    "name": "spacer",
+    "tooltip": "",
+    "order": 13,
+    "width": 1,
+    "height": 1,
+    "className": ""
+  },
+  {
+    "id": "5c36f86b5bc02fe4",
+    "type": "ui-spacer",
+    "z": "e957afae9c5319c9",
+    "group": "6dd2fb88d99ba040",
+    "name": "spacer",
+    "tooltip": "",
+    "order": 15,
+    "width": 1,
+    "height": 1,
+    "className": ""
+  },
+  {
+    "id": "1d1706423033665c",
+    "type": "mqtt in",
+    "z": "e957afae9c5319c9",
+    "name": "GetWeatherData",
+    "topic": "sensors/weather",
+    "qos": "2",
+    "datatype": "auto-detect",
+    "broker": "ed4a450b9ac5ab42",
+    "nl": false,
+    "rap": true,
+    "rh": 0,
+    "inputs": 0,
+    "x": 100,
+    "y": 320,
+    "wires": [
+      [
+        "653df23813717388",
+        "4fce83246e9c208d"
+      ]
+    ]
+  },
+  {
+    "id": "653df23813717388",
+    "type": "debug",
+    "z": "e957afae9c5319c9",
+    "name": "debug 1",
+    "active": false,
+    "tosidebar": true,
+    "console": false,
+    "tostatus": false,
+    "complete": "payload",
+    "targetType": "msg",
+    "statusVal": "",
+    "statusType": "auto",
+    "x": 300,
+    "y": 320,
+    "wires": []
+  },
+  {
+    "id": "567b6cd20ad39947",
+    "type": "inject",
+    "z": "e957afae9c5319c9",
+    "name": "Inject DB Data",
+    "props": [
+      {
+        "p": "query",
+        "v": "insert into weatherdata (altitude, pressure, temperature, humidity, lat, lng) values (2970, 680, 71, 21, 34.76543, -113.876543);",
+        "vt": "str"
+      },
+      {
+        "p": "topic",
+        "vt": "str"
+      }
+    ],
+    "repeat": "",
+    "crontab": "",
+    "once": false,
+    "onceDelay": 0.1,
+    "topic": "read/database",
+    "x": 160,
+    "y": 780,
+    "wires": [
+      [
+        "d573406aaa5189d4"
+      ]
+    ]
+  },
+  {
+    "id": "4cbe3c910985da52",
+    "type": "debug",
+    "z": "e957afae9c5319c9",
+    "name": "debug 2",
+    "active": false,
+    "tosidebar": true,
+    "console": false,
+    "tostatus": false,
+    "complete": "false",
+    "statusVal": "",
+    "statusType": "auto",
+    "x": 740,
+    "y": 780,
+    "wires": []
+  },
+  {
+    "id": "4fce83246e9c208d",
+    "type": "json",
+    "z": "e957afae9c5319c9",
+    "name": "weather_data_stream",
+    "property": "payload",
+    "action": "obj",
+    "pretty": true,
+    "x": 160,
+    "y": 460,
+    "wires": [
+      [
+        "7ebea0f35d88142f",
+        "9217f241bcbdca5a",
+        "3b65a4ae70602491"
+      ]
+    ]
+  },
+  {
+    "id": "d3763a03310e238a",
+    "type": "debug",
+    "z": "e957afae9c5319c9",
+    "name": "debug 3",
+    "active": false,
+    "tosidebar": true,
+    "console": false,
+    "tostatus": false,
+    "complete": "payload",
+    "targetType": "msg",
+    "statusVal": "",
+    "statusType": "auto",
+    "x": 560,
+    "y": 560,
+    "wires": []
+  },
+  {
+    "id": "d573406aaa5189d4",
+    "type": "digitaloak-postgresql-query",
+    "z": "e957afae9c5319c9",
+    "name": "WeatherDataInsert",
+    "server": "b6d92e0a600e272b",
+    "inputs": 1,
+    "outputs": 1,
+    "x": 530,
+    "y": 780,
+    "wires": [
+      [
+        "4cbe3c910985da52"
+      ]
+    ]
+  },
+  {
+    "id": "4a3ad02db8bb7754",
+    "type": "function",
+    "z": "e957afae9c5319c9",
+    "name": "Get Weather Values",
+    "func": "var weather = msg.payload;\n\nvar inHG_to_hPa = 33.8638866667;\n//var adjust_sensor = -48 //100.326;\n//var hPA_to_inHG = 0.02952998307;\n\nvar pressure = global.get(\"pressure\");\nvar temperature = global.get(\"temperature\");\nvar humidity = global.get(\"humidity\");\nvar lat = global.get(\"lat\");\nvar lng = global.get(\"lng\");\nvar altitude = global.get(\"alt\");\n\n// Conver to hPA if pressure is in inHg mode.\nif (global.get(\"Toggle_units\") == false) {\n    pressure = pressure * inHG_to_hPa;\n}\n\nmsg.query = \"insert into weatherdata (altitude, pressure, temperature, humidity, lat, lng) values (\" + altitude + \",\" + pressure.toFixed(2)  + \",\" +  temperature + \",\" + humidity + \",\" + lat + \",\" + lng + \");\"\n\nreturn msg;",
+    "outputs": 1,
+    "noerr": 0,
+    "initialize": "",
+    "finalize": "",
+    "libs": [],
+    "x": 270,
+    "y": 700,
+    "wires": [
+      [
+        "d573406aaa5189d4",
+        "bfe9e513a2896a98"
+      ]
+    ]
+  },
+  {
+    "id": "bfe9e513a2896a98",
+    "type": "debug",
+    "z": "e957afae9c5319c9",
+    "name": "debug 4",
+    "active": false,
+    "tosidebar": true,
+    "console": false,
+    "tostatus": false,
+    "complete": "query",
+    "targetType": "msg",
+    "statusVal": "",
+    "statusType": "auto",
+    "x": 500,
+    "y": 700,
+    "wires": []
+  },
+  {
+    "id": "239ce81efe57e8ea",
+    "type": "inject",
+    "z": "e957afae9c5319c9",
+    "name": "",
+    "props": [
+      {
+        "p": "payload"
+      },
+      {
+        "p": "topic",
+        "vt": "str"
+      }
+    ],
+    "repeat": "",
+    "crontab": "",
+    "once": false,
+    "onceDelay": 0.1,
+    "topic": "",
+    "payload": "{\"lat\":34.76543,\"lng\":-113.876543,\"alt\":2942}",
+    "payloadType": "json",
+    "x": 110,
+    "y": 40,
+    "wires": [
+      [
+        "0e15fc1e58e21ac4"
+      ]
+    ]
+  },
+  {
+    "id": "977c7df824b49e0a",
+    "type": "debug",
+    "z": "e957afae9c5319c9",
+    "name": "debug 5",
+    "active": false,
+    "tosidebar": true,
+    "console": false,
+    "tostatus": false,
+    "complete": "false",
+    "statusVal": "",
+    "statusType": "auto",
+    "x": 500,
+    "y": 40,
+    "wires": []
+  },
+  {
+    "id": "0e15fc1e58e21ac4",
+    "type": "function",
+    "z": "e957afae9c5319c9",
+    "name": "function 1",
+    "func": "global.set(\"lat\", msg.payload.lat);\nglobal.set(\"lng\", msg.payload.lng);\nglobal.set(\"alt\", msg.payload.lng);\nreturn msg;",
+    "outputs": 1,
+    "noerr": 0,
+    "initialize": "",
+    "finalize": "",
+    "libs": [],
+    "x": 280,
+    "y": 40,
+    "wires": [
+      [
+        "977c7df824b49e0a"
+      ]
+    ]
+  },
+  {
+    "id": "610657d48f88e051",
+    "type": "udp in",
+    "z": "e957afae9c5319c9",
+    "name": "UDP Capture",
+    "iface": "",
+    "port": "5005",
+    "ipv": "udp4",
+    "multicast": "false",
+    "group": "",
+    "datatype": "utf8",
+    "x": 130,
+    "y": 860,
+    "wires": [
+      [
+        "06cb951da84b65da"
+      ]
+    ]
+  },
+  {
+    "id": "7519ee081466907f",
+    "type": "debug",
+    "z": "e957afae9c5319c9",
+    "name": "debug 6",
+    "active": false,
+    "tosidebar": true,
+    "console": false,
+    "tostatus": false,
+    "complete": "false",
+    "statusVal": "",
+    "statusType": "auto",
+    "x": 740,
+    "y": 860,
+    "wires": []
+  },
+  {
+    "id": "a1b03b48642b55c4",
+    "type": "function",
+    "z": "e957afae9c5319c9",
+    "name": "function 2",
+    "func": "global.set(\"lat\", msg.payload.lat);\nglobal.set(\"lng\", msg.payload.lng);\nglobal.set(\"alt\", msg.payload.alt);\nglobal.set(\"Toggle_units\", false);\nreturn msg;",
+    "outputs": 1,
+    "noerr": 0,
+    "initialize": "",
+    "finalize": "",
+    "libs": [],
+    "x": 500,
+    "y": 860,
+    "wires": [
+      [
+        "7519ee081466907f"
+      ]
+    ]
+  },
+  {
+    "id": "06cb951da84b65da",
+    "type": "json",
+    "z": "e957afae9c5319c9",
+    "name": "",
+    "property": "payload",
+    "action": "",
+    "pretty": false,
+    "x": 330,
+    "y": 860,
+    "wires": [
+      [
+        "a1b03b48642b55c4"
+      ]
+    ]
+  },
+  {
+    "id": "4c03ed8a1d95ea76",
+    "type": "debug",
+    "z": "e957afae9c5319c9",
+    "name": "debug 7",
+    "active": false,
+    "tosidebar": true,
+    "console": false,
+    "tostatus": false,
+    "complete": "payload",
+    "targetType": "msg",
+    "statusVal": "",
+    "statusType": "auto",
+    "x": 500,
+    "y": 960,
+    "wires": []
+  },
+  {
+    "id": "a27ba91b01ed0d7c",
+    "type": "inject",
+    "z": "e957afae9c5319c9",
+    "name": "",
+    "props": [
+      {
+        "p": "payload"
+      },
+      {
+        "p": "topic",
+        "vt": "str"
+      }
+    ],
+    "repeat": "",
+    "crontab": "",
+    "once": false,
+    "onceDelay": 0.1,
+    "topic": "",
+    "payload": "",
+    "payloadType": "date",
+    "x": 140,
+    "y": 960,
+    "wires": [
+      [
+        "7489bb08f7eb8483"
+      ]
+    ]
+  },
+  {
+    "id": "cbb4ba7e0f920e45",
+    "type": "ui-gauge",
+    "z": "e957afae9c5319c9",
+    "name": "",
+    "group": "6dd2fb88d99ba040",
+    "order": 4,
+    "width": 6,
+    "height": 6,
+    "gtype": "gauge-34",
+    "gstyle": "needle",
+    "title": "Barometric Pressure",
+    "units": "(Normalized to Sea Level)",
+    "prefix": "",
+    "suffix": "",
+    "segments": [
+      {
+        "from": 20,
+        "color": "#ff0000",
+        "text": "",
+        "textType": "label"
+      },
+      {
+        "from": 28,
+        "color": "#26fa09",
+        "text": "",
+        "textType": "label"
+      },
+      {
+        "from": 34,
+        "color": "#ffff00",
+        "text": "",
+        "textType": "label"
+      }
+    ],
+    "min": 20,
+    "max": 40,
+    "sizeThickness": 16,
+    "sizeGap": 4,
+    "sizeKeyThickness": 8,
+    "styleRounded": true,
+    "styleGlow": false,
+    "className": "",
+    "value": "payload.adj_pressure",
+    "valueType": "msg",
+    "x": 990,
+    "y": 460,
+    "wires": [
+      []
+    ]
+  },
+  {
+    "id": "2f9188f163801664",
+    "type": "ui-text",
+    "z": "e957afae9c5319c9",
+    "group": "6dd2fb88d99ba040",
+    "order": 1,
+    "width": 6,
+    "height": 3,
+    "name": "",
+    "label": "Altitude",
+    "layout": "row-center",
+    "style": true,
+    "font": "",
+    "fontSize": 32,
+    "color": "#eeeeee",
+    "className": "Big_Heading",
+    "x": 600,
+    "y": 380,
+    "wires": [],
+    "value": "$string(payload) & ' ft'",
+    "valueType": "jsonata"
+  },
+  {
+    "id": "7ebea0f35d88142f",
+    "type": "function",
+    "z": "e957afae9c5319c9",
+    "name": "function 3",
+    "func": "msg.payload = global.get(\"alt\");\nreturn msg;",
+    "outputs": 1,
+    "noerr": 0,
+    "initialize": "",
+    "finalize": "",
+    "libs": [],
+    "x": 460,
+    "y": 400,
+    "wires": [
+      [
+        "2f9188f163801664",
+        "36ddf6a85b46b2f6"
+      ]
+    ]
+  },
+  {
+    "id": "36ddf6a85b46b2f6",
+    "type": "debug",
+    "z": "e957afae9c5319c9",
+    "name": "debug 8",
+    "active": false,
+    "tosidebar": true,
+    "console": false,
+    "tostatus": false,
+    "complete": "true",
+    "targetType": "full",
+    "statusVal": "",
+    "statusType": "auto",
+    "x": 600,
+    "y": 420,
+    "wires": []
+  },
+  {
+    "id": "9217f241bcbdca5a",
+    "type": "ui-text",
+    "z": "e957afae9c5319c9",
+    "group": "6dd2fb88d99ba040",
+    "order": 2,
+    "width": 6,
+    "height": 3,
+    "name": "",
+    "label": "Humidity",
+    "layout": "row-center",
+    "style": true,
+    "font": "",
+    "fontSize": 32,
+    "color": "#eeeeee",
+    "className": "Big_Heading",
+    "x": 460,
+    "y": 340,
+    "wires": [],
+    "value": "$string(payload.humidity) & ' %'",
+    "valueType": "jsonata"
+  },
+  {
+    "id": "433a5c43e967832e",
+    "type": "function",
+    "z": "e957afae9c5319c9",
+    "name": "function 4",
+    "func": "\nvar pressure = global.get(\"pressure\");\nvar adj_pressure = global.get(\"adj_pressure\");\nvar temperature = global.get(\"temperature\");\nvar humidity = global.get(\"humidity\");\nvar altitude = global.get(\"alt\");\nvar unit_text = \"hPa\";\nvar ui_control = global.get(\"ui_control\");\nvar msg = msg;\nmsg.payload = {};\n// Normalize adjust hPA to altitude reading, limit decimal places\n//var adj_pressure = pressure + hPa_delta;\n\nif (context.global.get(\"Toggle_units\") == true){\n    unit_text = \"hPa\";\n}\nelse {\n    unit_text = \"inHg\";\n}\n// set msg pressure and adj_pressure\nmsg.payload.pressure = parseFloat(pressure.toFixed(2));\nmsg.payload.adj_pressure = parseFloat(adj_pressure.toFixed(2));\nmsg.payload.temperature = temperature;\nmsg.payload.humidity = humidity;\nmsg.payload.unit_text = unit_text;\nmsg.ui_control = ui_control;\nmsg.ui_update = {\n    min: ui_control && ui_control.min,\n    max: ui_control && ui_control.max,\n    label: \"Barometric Pressure \" + msg.payload.pressure + \" \" + unit_text,\n    units: \"(Normalized to Sea Level) \" + unit_text\n};\n\nreturn msg;",
+    "outputs": 1,
+    "noerr": 0,
+    "initialize": "",
+    "finalize": "",
+    "libs": [],
+    "x": 800,
+    "y": 440,
+    "wires": [
+      [
+        "cbb4ba7e0f920e45",
+        "6ca7393ef66bb8cf"
+      ]
+    ]
+  },
+  {
+    "id": "6ca7393ef66bb8cf",
+    "type": "debug",
+    "z": "e957afae9c5319c9",
+    "name": "debug 10",
+    "active": false,
+    "tosidebar": true,
+    "console": false,
+    "tostatus": false,
+    "complete": "payload",
+    "targetType": "msg",
+    "statusVal": "",
+    "statusType": "auto",
+    "x": 1000,
+    "y": 420,
+    "wires": []
+  },
+  {
+    "id": "f83c3ed9070388f0",
+    "type": "inject",
+    "z": "e957afae9c5319c9",
+    "name": "",
+    "props": [
+      {
+        "p": "payload"
+      },
+      {
+        "p": "topic",
+        "vt": "str"
+      }
+    ],
+    "repeat": "1",
+    "crontab": "",
+    "once": false,
+    "onceDelay": "1",
+    "topic": "",
+    "payload": "",
+    "payloadType": "date",
+    "x": 150,
+    "y": 1040,
+    "wires": [
+      [
+        "0c47aafe8fcbd957"
+      ]
+    ]
+  },
+  {
+    "id": "6372b6a956407d0a",
+    "type": "ui-text",
+    "z": "e957afae9c5319c9",
+    "group": "6dd2fb88d99ba040",
+    "order": 14,
+    "width": 10,
+    "height": 1,
+    "name": "",
+    "label": "",
+    "layout": "row-center",
+    "style": true,
+    "font": "",
+    "fontSize": 24,
+    "color": "#eeeeee",
+    "className": "Med_Heading",
+    "x": 490,
+    "y": 1040,
+    "wires": [],
+    "value": "payload",
+    "valueType": "msg"
+  },
+  {
+    "id": "0c47aafe8fcbd957",
+    "type": "function",
+    "z": "e957afae9c5319c9",
+    "name": "function 5",
+    "func": "msg.payload = new Date().toLocaleString(); // 11/16/2015, 11:18:48 PM();\nreturn msg;",
+    "outputs": 1,
+    "noerr": 0,
+    "initialize": "",
+    "finalize": "",
+    "libs": [],
+    "x": 340,
+    "y": 1040,
+    "wires": [
+      [
+        "6372b6a956407d0a"
+      ]
+    ]
+  },
+  {
+    "id": "064b8f40158bb6de",
+    "type": "debug",
+    "z": "e957afae9c5319c9",
+    "name": "debug 11",
+    "active": false,
+    "tosidebar": true,
+    "console": false,
+    "tostatus": false,
+    "complete": "payload",
+    "targetType": "msg",
+    "statusVal": "",
+    "statusType": "auto",
+    "x": 940,
+    "y": 120,
+    "wires": []
+  },
+  {
+    "id": "da7fd764bf151b00",
+    "type": "inject",
+    "z": "e957afae9c5319c9",
+    "name": "Editor: inHg",
+    "props": [
+      {
+        "p": "payload",
+        "v": false,
+        "vt": "bool"
+      },
+      {
+        "p": "topic",
+        "v": "Toggle_units",
+        "vt": "str"
+      }
+    ],
+    "repeat": "",
+    "crontab": "",
+    "once": false,
+    "onceDelay": 0.1,
+    "topic": "Toggle_units",
+    "payload": false,
+    "payloadType": "bool",
+    "x": 150,
+    "y": 120,
+    "wires": [
+      [
+        "9ff796d2663996e4"
+      ]
+    ]
+  },
+  {
+    "id": "0376c2f325602019",
+    "type": "inject",
+    "z": "e957afae9c5319c9",
+    "name": "Editor: hPa",
+    "props": [
+      {
+        "p": "payload",
+        "v": true,
+        "vt": "bool"
+      },
+      {
+        "p": "topic",
+        "v": "Toggle_units",
+        "vt": "str"
+      }
+    ],
+    "repeat": "",
+    "crontab": "",
+    "once": false,
+    "onceDelay": 0.1,
+    "topic": "Toggle_units",
+    "payload": true,
+    "payloadType": "bool",
+    "x": 340,
+    "y": 120,
+    "wires": [
+      [
+        "9ff796d2663996e4"
+      ]
+    ]
+  },
+  {
+    "id": "9ff796d2663996e4",
+    "type": "change",
+    "z": "e957afae9c5319c9",
+    "name": "",
+    "rules": [
+      {
+        "t": "set",
+        "p": "Toggle_units",
+        "pt": "global",
+        "to": "payload",
+        "tot": "msg"
+      }
+    ],
+    "action": "",
+    "property": "",
+    "from": "",
+    "to": "",
+    "reg": false,
+    "x": 540,
+    "y": 120,
+    "wires": [
+      [
+        "9a8fede877f9c736",
+        "124bab4642dc5aa6"
+      ]
+    ]
+  },
+  {
+    "id": "3b65a4ae70602491",
+    "type": "function",
+    "z": "e957afae9c5319c9",
+    "name": "Set Global Weather Vars",
+    "func": "\nvar inHG_to_hPa = 33.8638866667;\nvar adjust_sensor = -48 //100.326;\nvar hPA_to_inHG = 0.02952998307;\nvar correction_factor = 32.5 //correction factor to OWM value\nvar pressure = msg.payload.pressure + adjust_sensor;\nvar adj_pressure = 0.0;\nvar temperature = msg.payload.temperature;\nvar humidity = msg.payload.humidity;\nvar altitude = global.get(\"alt\");\nvar unit_text = \"hPa\";\nvar control = { \"min\": 25, \"max\": 35 };\n\n// Calc inHG delta adjustment \n//  .06 inHG for every 50 ft above sea level\nvar inHG_delta = altitude / 50 * .06;\n\n// Normalize hPa reading to sea level reading\nvar hPa_delta = inHG_delta * inHG_to_hPa;\n\n// Normalize adjust hPA to altitude reading, limit decimal places\nadj_pressure = pressure + hPa_delta + correction_factor; //ADD CORRECTION FACTOR\n\nif (context.global.get(\"Toggle_units\") == true) {\n    unit_text = \"hPa\";\n    control = { \"min\": 800, \"max\": 1200 };\n}\nelse {\n    adj_pressure = adj_pressure * hPA_to_inHG ;\n    pressure = (pressure + correction_factor) * hPA_to_inHG\n    unit_text = \"inHg\";\n    control = { \"min\": 25, \"max\": 35 };\n}\n\n// set global pressure and adj_pressure\nglobal.set(\"pressure\", parseFloat(pressure.toFixed(2)));\nglobal.set(\"adj_pressure\", parseFloat(adj_pressure.toFixed(2)))\nglobal.set(\"temperature\", parseFloat(temperature.toFixed(1)));\nglobal.set(\"humidity\", parseFloat(humidity.toFixed(2)));\nglobal.set(\"ui_control\", control);\n\nmsg.payload.pressure = parseFloat(pressure.toFixed(2));\nmsg.payload.adj_pressure = parseFloat(adj_pressure.toFixed(2));\nmsg.payload.temperature = parseFloat(temperature.toFixed(1));\nmsg.payload.humidity = parseFloat(humidity.toFixed(2));\nmsg.ui_control = control;\n\n\nreturn msg;",
+    "outputs": 1,
+    "noerr": 0,
+    "initialize": "",
+    "finalize": "",
+    "libs": [],
+    "x": 250,
+    "y": 600,
+    "wires": [
+      [
+        "4a3ad02db8bb7754",
+        "433a5c43e967832e",
+        "d3763a03310e238a",
+        "367c5321a1bf6671",
+        "ed9ca4a309ecda01",
+        "1e834a014ba7b585",
+        "b463245f86a83ad4"
+      ]
+    ]
+  },
+  {
+    "id": "9a8fede877f9c736",
+    "type": "function",
+    "z": "e957afae9c5319c9",
+    "name": "function 6",
+    "func": "var inHG_to_hPa = 33.8638866667;\nvar adjust_sensor = -48 //100.326;\nvar hPA_to_inHG = 0.02952998307;\nvar unit_text = \"inHg\";\nvar pressure = global.get(\"pressure\");\nvar adj_pressure = global.get(\"adj_pressure\");\nvar temperature = global.get(\"temperature\");\nvar humidity = global.get(\"humidity\");\nvar control = {};\nmsg.payload = {}\n\nif (context.global.get(\"Toggle_units\") == true) {\n    pressure = pressure * inHG_to_hPa;\n    adj_pressure = adj_pressure * inHG_to_hPa;\n    unit_text = \"hPa\";\n    control = { \"min\": 800, \"max\": 1200 };   \n}\nelse {\n    pressure = pressure * hPA_to_inHG;\n    adj_pressure = adj_pressure * hPA_to_inHG;\n    unit_text = \"inHg\";\n    control = { \"min\": 25, \"max\": 35};\n}\n\nif (pressure > 1500 || pressure < 10)\n{\n    return;\n}\nelse {\nglobal.set(\"pressure\", pressure);\nglobal.set(\"adj_pressure\", adj_pressure);\nglobal.set(\"ui_control\", control);\n}\nmsg.payload.pressure = pressure.toFixed(2);\nmsg.payload.adj_pressure = adj_pressure.toFixed(2);\nmsg.payload.temperature = temperature;\nmsg.payload.humidity = humidity;\nmsg.ui_control = control;\n\nreturn msg;\n",
+    "outputs": 1,
+    "noerr": 0,
+    "initialize": "",
+    "finalize": "",
+    "libs": [],
+    "x": 740,
+    "y": 140,
+    "wires": [
+      [
+        "433a5c43e967832e",
+        "064b8f40158bb6de"
+      ]
+    ]
+  },
+  {
+    "id": "124bab4642dc5aa6",
+    "type": "debug",
+    "z": "e957afae9c5319c9",
+    "name": "debug 12",
+    "active": false,
+    "tosidebar": true,
+    "console": false,
+    "tostatus": false,
+    "complete": "false",
+    "statusVal": "",
+    "statusType": "auto",
+    "x": 740,
+    "y": 80,
+    "wires": []
+  },
+  {
+    "id": "7489bb08f7eb8483",
+    "type": "function",
+    "z": "e957afae9c5319c9",
+    "name": "Add Altitude",
+    "func": "global.set(\"alt\", 2943.1);\nmsg.payload = 2943.1;\nreturn msg;",
+    "outputs": 1,
+    "noerr": 0,
+    "initialize": "",
+    "finalize": "",
+    "libs": [],
+    "x": 350,
+    "y": 960,
+    "wires": [
+      [
+        "4c03ed8a1d95ea76"
+      ]
+    ]
+  },
+  {
+    "id": "48185b58d54f8dcb",
+    "type": "inject",
+    "z": "e957afae9c5319c9",
+    "name": "",
+    "props": [
+      {
+        "p": "query",
+        "v": "select concat('{\"x\": ', extract(epoch from timelog) , ', \"y\": ' , pressure , '}') from weatherdata;",
+        "vt": "str"
+      },
+      {
+        "p": "topic",
+        "vt": "str"
+      }
+    ],
+    "repeat": "",
+    "crontab": "",
+    "once": false,
+    "onceDelay": 0.1,
+    "topic": "Pressure",
+    "x": 380,
+    "y": 1140,
+    "wires": [
+      [
+        "c026f975443ca95e"
+      ]
+    ]
+  },
+  {
+    "id": "79b12b2e0c4e4199",
+    "type": "debug",
+    "z": "e957afae9c5319c9",
+    "name": "debug 13",
+    "active": true,
+    "tosidebar": true,
+    "console": false,
+    "tostatus": false,
+    "complete": "true",
+    "targetType": "full",
+    "statusVal": "",
+    "statusType": "auto",
+    "x": 980,
+    "y": 680,
+    "wires": []
+  },
+  {
+    "id": "367c5321a1bf6671",
+    "type": "function",
+    "z": "e957afae9c5319c9",
+    "name": "Chart Pressure",
+    "func": "var inHG_to_hPa = 33.8638866667;\n\nvar pressure = global.get(\"pressure\");\n\n// Conver to hPA if pressure is in inHg mode.\nif (global.get(\"Toggle_units\") == false) {\n    pressure = pressure * inHG_to_hPa ;\n}\n\n// { topic: \"temperature\", payload: 22 }\nmsg.payload =  parseFloat(pressure.toFixed(2));\nmsg.topic = \"Pressure\";\n\nreturn msg;",
+    "outputs": 1,
+    "noerr": 0,
+    "initialize": "",
+    "finalize": "",
+    "libs": [],
+    "x": 700,
+    "y": 640,
+    "wires": [
+      [
+        "79b12b2e0c4e4199",
+        "32b70472627c1f89"
+      ]
+    ]
+  },
+  {
+    "id": "c026f975443ca95e",
+    "type": "digitaloak-postgresql-query",
+    "z": "e957afae9c5319c9",
+    "name": "",
+    "server": "b6d92e0a600e272b",
+    "inputs": 1,
+    "outputs": 1,
+    "x": 610,
+    "y": 1140,
+    "wires": [
+      [
+        "09767e7740f6e227"
+      ]
+    ]
+  },
+  {
+    "id": "09767e7740f6e227",
+    "type": "debug",
+    "z": "e957afae9c5319c9",
+    "name": "debug 15",
+    "active": false,
+    "tosidebar": true,
+    "console": false,
+    "tostatus": false,
+    "complete": "payload.rows",
+    "targetType": "msg",
+    "statusVal": "",
+    "statusType": "auto",
+    "x": 820,
+    "y": 1000,
+    "wires": []
+  },
+  {
+    "id": "ed9ca4a309ecda01",
+    "type": "function",
+    "z": "e957afae9c5319c9",
+    "name": "Chart Humidity",
+    "func": "var inHG_to_hPa = 33.8638866667;\n\nvar humidity = global.get(\"humidity\");\n\n// { topic: \"temperature\", payload: 22 }\nmsg.payload =  parseFloat(humidity.toFixed(2));\nmsg.topic = \"Humidity\";\n\nreturn msg;",
+    "outputs": 1,
+    "noerr": 0,
+    "initialize": "",
+    "finalize": "",
+    "libs": [],
+    "x": 700,
+    "y": 680,
+    "wires": [
+      [
+        "90ba46d7d4d368e5"
+      ]
+    ]
+  },
+  {
+    "id": "32b70472627c1f89",
+    "type": "ui-chart",
+    "z": "e957afae9c5319c9",
+    "group": "6dd2fb88d99ba040",
+    "name": "",
+    "label": "Pressure",
+    "order": 11,
+    "chartType": "line",
+    "category": "topic",
+    "categoryType": "msg",
+    "xAxisLabel": "",
+    "xAxisProperty": "",
+    "xAxisPropertyType": "timestamp",
+    "xAxisType": "time",
+    "xAxisFormat": "{M}/{d} - {HH}:{mm}:{ss}",
+    "xAxisFormatType": "custom",
+    "yAxisLabel": "",
+    "yAxisProperty": "payload",
+    "yAxisPropertyType": "msg",
+    "ymin": "",
+    "ymax": "",
+    "action": "append",
+    "stackSeries": false,
+    "pointShape": "circle",
+    "pointRadius": 0,
+    "showLegend": false,
+    "removeOlder": 4,
+    "removeOlderUnit": "86400",
+    "removeOlderPoints": "",
+    "colors": [
+      "#ff3a2f",
+      "#aec7e8",
+      "#ff7f0e",
+      "#2ca02c",
+      "#98df8a",
+      "#d62728",
+      "#ff9896",
+      "#9467bd",
+      "#c5b0d5"
+    ],
+    "textColor": [
+      "#eeeeee"
+    ],
+    "textColorDefault": true,
+    "gridColor": [
+      "#555555"
+    ],
+    "gridColorDefault": true,
+    "width": 12,
+    "height": 8,
+    "className": "",
+    "interpolation": "smooth",
+    "x": 980,
+    "y": 640,
+    "wires": [
+      []
+    ]
+  },
+  {
+    "id": "90ba46d7d4d368e5",
+    "type": "ui-chart",
+    "z": "e957afae9c5319c9",
+    "group": "6dd2fb88d99ba040",
+    "name": "",
+    "label": "Humidity",
+    "order": 12,
+    "chartType": "line",
+    "category": "topic",
+    "categoryType": "msg",
+    "xAxisLabel": "",
+    "xAxisProperty": "",
+    "xAxisPropertyType": "timestamp",
+    "xAxisType": "time",
+    "xAxisFormat": "{M}/{d} - {HH}:{mm}:{ss}",
+    "xAxisFormatType": "custom",
+    "yAxisLabel": "",
+    "yAxisProperty": "payload",
+    "yAxisPropertyType": "msg",
+    "ymin": "",
+    "ymax": "",
+    "action": "append",
+    "stackSeries": false,
+    "pointShape": "circle",
+    "pointRadius": 0,
+    "showLegend": false,
+    "removeOlder": 4,
+    "removeOlderUnit": "86400",
+    "removeOlderPoints": "",
+    "colors": [
+      "#1f77b4",
+      "#aec7e8",
+      "#ff7f0e",
+      "#2ca02c",
+      "#98df8a",
+      "#d62728",
+      "#ff9896",
+      "#9467bd",
+      "#c5b0d5"
+    ],
+    "textColor": [
+      "#eeeeee"
+    ],
+    "textColorDefault": true,
+    "gridColor": [
+      "#555555"
+    ],
+    "gridColorDefault": true,
+    "width": 12,
+    "height": 8,
+    "className": "",
+    "interpolation": "smooth",
+    "x": 980,
+    "y": 720,
+    "wires": [
+      []
+    ]
+  },
+  {
+    "id": "4156c212eb25e8c4",
+    "type": "ui-gauge",
+    "z": "e957afae9c5319c9",
+    "name": "",
+    "group": "6dd2fb88d99ba040",
+    "order": 3,
+    "width": 6,
+    "height": 6,
+    "gtype": "gauge-34",
+    "gstyle": "needle",
+    "title": "Temperature",
+    "units": "°F",
+    "prefix": "",
+    "suffix": "°F",
+    "segments": [
+      {
+        "from": -10,
+        "color": "#1dcdff",
+        "text": "",
+        "textType": "label"
+      },
+      {
+        "from": 65,
+        "color": "#00ff00",
+        "text": "",
+        "textType": "label"
+      },
+      {
+        "from": 85,
+        "color": "#ff0000",
+        "text": "",
+        "textType": "label"
+      }
+    ],
+    "min": -10,
+    "max": 110,
+    "sizeThickness": 16,
+    "sizeGap": 4,
+    "sizeKeyThickness": 8,
+    "styleRounded": true,
+    "styleGlow": false,
+    "className": "",
+    "value": "payload.temperature",
+    "valueType": "msg",
+    "x": 530,
+    "y": 460,
+    "wires": [
+      []
+    ]
+  },
+  {
+    "id": "1e834a014ba7b585",
+    "type": "function",
+    "z": "e957afae9c5319c9",
+    "name": "Chart Humidity",
+    "func": "var inHG_to_hPa = 33.8638866667;\n\nvar temperature = global.get(\"temperature\");\n\n// { topic: \"temperature\", payload: 22 }\nmsg.payload = parseFloat(temperature.toFixed(2));\nmsg.topic = \"Temperature\";\n\nreturn msg;",
+    "outputs": 1,
+    "noerr": 0,
+    "initialize": "",
+    "finalize": "",
+    "libs": [],
+    "x": 700,
+    "y": 600,
+    "wires": [
+      [
+        "109c0ed6bd3eb8b9"
+      ]
+    ]
+  },
+  {
+    "id": "109c0ed6bd3eb8b9",
+    "type": "ui-chart",
+    "z": "e957afae9c5319c9",
+    "group": "6dd2fb88d99ba040",
+    "name": "",
+    "label": "Temperature",
+    "order": 10,
+    "chartType": "line",
+    "category": "topic",
+    "categoryType": "msg",
+    "xAxisLabel": "",
+    "xAxisProperty": "",
+    "xAxisPropertyType": "timestamp",
+    "xAxisType": "time",
+    "xAxisFormat": "{M}/{d} - {HH}:{mm}:{ss}",
+    "xAxisFormatType": "custom",
+    "yAxisLabel": "",
+    "yAxisProperty": "payload",
+    "yAxisPropertyType": "msg",
+    "ymin": "",
+    "ymax": "",
+    "action": "append",
+    "stackSeries": false,
+    "pointShape": "circle",
+    "pointRadius": 0,
+    "showLegend": false,
+    "removeOlder": 4,
+    "removeOlderUnit": "86400",
+    "removeOlderPoints": "",
+    "colors": [
+      "#1f77b4",
+      "#aec7e8",
+      "#ff7f0e",
+      "#2ca02c",
+      "#98df8a",
+      "#d62728",
+      "#ff9896",
+      "#9467bd",
+      "#c5b0d5"
+    ],
+    "textColor": [
+      "#eeeeee"
+    ],
+    "textColorDefault": true,
+    "gridColor": [
+      "#555555"
+    ],
+    "gridColorDefault": true,
+    "width": 12,
+    "height": 8,
+    "className": "",
+    "interpolation": "smooth",
+    "x": 990,
+    "y": 600,
+    "wires": [
+      []
+    ]
+  },
+  {
+    "id": "b463245f86a83ad4",
+    "type": "function",
+    "z": "e957afae9c5319c9",
+    "name": "function 8",
+    "func": "var temp = global.get(\"temperature\");\nmsg.payload.temperature = temp;\nmsg.ui_control = {\"min\":-10, \"max\": 110};\nmsg.ui_update = {\"min\":-10, \"max\": 110, \"units\": \"°F\", \"suffix\": \"°F\"};\nreturn msg;",
+    "outputs": 1,
+    "noerr": 0,
+    "initialize": "",
+    "finalize": "",
+    "libs": [],
+    "x": 380,
+    "y": 500,
+    "wires": [
+      [
+        "4156c212eb25e8c4"
+      ]
+    ]
+  },
+  {
+    "id": "b276158669fd6010",
+    "type": "inject",
+    "z": "e957afae9c5319c9",
+    "name": "",
+    "props": [
+      {
+        "p": "payload"
+      },
+      {
+        "p": "topic",
+        "vt": "str"
+      }
+    ],
+    "repeat": "",
+    "crontab": "",
+    "once": true,
+    "onceDelay": 0.1,
+    "topic": "sensore/weather",
+    "payload": "",
+    "payloadType": "date",
+    "x": 800,
+    "y": 520,
+    "wires": [
+      [
+        "433a5c43e967832e"
+      ]
+    ]
+  },
+  {
+    "id": "ef350cbe64eac9f8",
+    "type": "ui-template",
+    "z": "e957afae9c5319c9",
+    "group": "6dd2fb88d99ba040",
+    "page": "",
+    "ui": "",
+    "name": "Weather status",
+    "order": 5,
+    "width": 2,
+    "height": 2,
+    "head": "",
+    "format": "<template>\n  <div class=\"weather-status\">\n    <span class=\"weather-led\" :class=\"ledClass\"></span>\n    <span class=\"weather-status-label\">{{ statusText }}</span>\n  </div>\n</template>\n<script>\nexport default {\n  computed: {\n    online: function () {\n      const value = this.msg && this.msg.payload;\n      return value === true || value === \"true\" || value === 1 || value === \"1\";\n    },\n    ledClass: function () {\n      return this.online ? \"on\" : \"off\";\n    },\n    statusText: function () {\n      return this.online ? \"Online\" : \"Offline\";\n    }\n  }\n}\n</script>\n",
+    "storeOutMessages": true,
+    "passthru": true,
+    "resendOnRefresh": true,
+    "templateScope": "local",
+    "className": "",
+    "x": 530,
+    "y": 160,
+    "wires": [
+      []
+    ]
+  },
+  {
+    "id": "7c471a09c60fb7d9",
+    "type": "mqtt in",
+    "z": "e957afae9c5319c9",
+    "name": "",
+    "topic": "sensors/status/weather",
+    "qos": "2",
+    "datatype": "auto-detect",
+    "broker": "ed4a450b9ac5ab42",
+    "nl": false,
+    "rap": true,
+    "rh": 0,
+    "inputs": 0,
+    "x": 140,
+    "y": 200,
+    "wires": [
+      [
+        "5dec56f582ff6a87",
+        "6bba062f6d2a0169",
+        "ef350cbe64eac9f8"
+      ]
+    ]
+  },
+  {
+    "id": "5dec56f582ff6a87",
+    "type": "debug",
+    "z": "e957afae9c5319c9",
+    "name": "debug 16",
+    "active": false,
+    "tosidebar": true,
+    "console": false,
+    "tostatus": false,
+    "complete": "false",
+    "statusVal": "",
+    "statusType": "auto",
+    "x": 680,
+    "y": 200,
+    "wires": []
+  },
+  {
+    "id": "41ac8a0831d2dbc0",
+    "type": "ui-text",
+    "z": "e957afae9c5319c9",
+    "group": "6dd2fb88d99ba040",
+    "order": 6,
+    "width": 5,
+    "height": 2,
+    "name": "",
+    "label": "Updated Last: ",
+    "layout": "row-left",
+    "style": false,
+    "font": "",
+    "fontSize": 16,
+    "color": "#eeeeee",
+    "className": "",
+    "x": 660,
+    "y": 240,
+    "wires": [],
+    "value": "payload",
+    "valueType": "msg"
+  },
+  {
+    "id": "6bba062f6d2a0169",
+    "type": "function",
+    "z": "e957afae9c5319c9",
+    "name": "function 9",
+    "func": "msg.payload = new Date().toLocaleString(); // 11/16/2015, 11:18:48 PM();\nreturn msg;",
+    "outputs": 1,
+    "noerr": 0,
+    "initialize": "",
+    "finalize": "",
+    "libs": [],
+    "x": 400,
+    "y": 240,
+    "wires": [
+      [
+        "41ac8a0831d2dbc0"
+      ]
+    ]
+  },
+  {
+    "id": "c190de61be427174",
+    "type": "ui-template",
+    "z": "e957afae9c5319c9",
+    "group": "",
+    "page": "",
+    "ui": "9e04b297fd721364",
+    "name": "css",
+    "order": 15,
+    "width": 0,
+    "height": 0,
+    "head": "",
+    "format": ".weather-status {\n  display: flex;\n  align-items: center;\n  gap: 8px;\n  min-height: 32px;\n}\n.weather-led {\n  display: inline-block;\n  width: 15px;\n  height: 15px;\n  border-radius: 50%;\n  background: #666666;\n}\n.weather-led.on { background: #008000; }\n.weather-led.off { background: #ff0000; }\n.weather-status-label {\n  color: #eeeeee;\n  font-size: 1.1em;\n}\n.nrdb-ui-text .nrdb-ui-text-value {\n  color: #eeeeee;\n}\n",
+    "storeOutMessages": true,
+    "passthru": true,
+    "resendOnRefresh": true,
+    "templateScope": "site:style",
+    "className": "",
+    "x": 130,
+    "y": 1160,
+    "wires": [
+      []
+    ]
+  }
+]
