@@ -29,10 +29,6 @@ jobs:
       # tools at a cluster. kustomize build and kubeconform do not need one.
       KUBECONFIG: /dev/null
       KUBERNETES_SERVICE_HOST: ""
-      # Local schema registries plus kubeconform's HTTP cache. actions/cache
-      # restores this directory so later runs do not re-fetch schemas from
-      # raw.githubusercontent.com.
-      KUBECONFORM_CACHE: ${{ runner.temp }}/kubeconform-schemas
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -90,6 +86,10 @@ jobs:
           "${tmp}/venv/bin/python" -m yamllint --version
 
       - name: Validate manifests offline
+        env:
+          # runner.temp is available in step env, not in jobs.<job_id>.env.
+          # This path matches the actions/cache restore above.
+          KUBECONFORM_CACHE: ${{ runner.temp }}/kubeconform-schemas
         run: python3 .github/scripts/validate-offline.py
 
   ansible-offline:
