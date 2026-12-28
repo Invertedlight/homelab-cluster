@@ -56,12 +56,12 @@ run_sync() {
   GITOPS_DIR=$gitops DATA_DIR=$data sh "$SCRIPT"
 }
 
-# The committed weather export is the 66-node Dashboard 2.0 flow and has no secrets.
+# The committed weather export is the 111-node Dashboard 2.0 flow and has no secrets.
 # The public dashboard has no input widgets. Unit choice is two editor injects.
 node - "$ROOT/flows/weather-flow.json" "$ROOT/palette/package.json" << 'PY'
 const fs = require("fs");
 const flow = JSON.parse(fs.readFileSync(process.argv[2], "utf8"));
-if (!Array.isArray(flow) || flow.length !== 66) {
+if (!Array.isArray(flow) || flow.length !== 111) {
   console.error("weather flow node count " + (Array.isArray(flow) ? flow.length : "not-array"));
   process.exit(1);
 }
@@ -148,7 +148,7 @@ for (const name of expectedNames) {
   }
 }
 PY
-ok "committed weather flow is 66 nodes, view-only, and the palette ranges match"
+ok "committed weather flow is 111 nodes, view-only, and the palette ranges match"
 
 # Range checks follow npm for ~, ^, exact, comparators, and a few other forms the
 # palette file is allowed to contain. Cases that do not satisfy must take the

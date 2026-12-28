@@ -1,8 +1,0 @@
-{
-  "private": true,
-  "description": "Palette packages Git keeps on the vm-staging Node-RED volume. On pod start each listed range is written into /data/package.json, and npm install runs when that package is missing or outside the range. Packages that are only on the volume are left alone.",
-  "dependencies": {
-    "@digitaloak/node-red-contrib-digitaloak-postgresql": "~0.3.2",
-    "@flowfuse/node-red-dashboard": "~1.41.0"
-  }
-}
