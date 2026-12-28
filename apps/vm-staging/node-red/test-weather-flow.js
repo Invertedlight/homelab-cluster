@@ -103,8 +103,9 @@ if (!page || page.type !== "ui-page" || page.ui !== base.id || page.theme !== "0
 }
 
 const templates = flow.filter((node) => node.type === "ui-template");
-if (templates.length !== 2) {
-  fail("expected a status template and a CSS template");
+const displayTemplates = templates.filter((node) => node.group === "c8f1a4d70e2b3956");
+if (templates.length !== 6 || displayTemplates.length !== 4) {
+  fail("expected a status template, a CSS template, and the Air Quality, Sunrise, Sunset, and forecast templates");
 }
 for (const template of templates) {
   if (/this\.send\s*\(|send\s*\(|widget-send|socket\.emit/.test(template.format || "")) {
@@ -287,7 +288,7 @@ if (leftoverGauges.length) {
 }
 
 function widgetByTitle(title, type) {
-  const node = flow.find((item) => item.type === type && (item.title === title || item.label === title));
+  const node = flow.find((item) => item.type === type && (item.title === title || item.label === title || item.name === title));
   if (!node) {
     fail("missing widget " + type + " " + title);
   }
@@ -304,10 +305,10 @@ widgetByTitle("Indoor Humidity", "ui-text");
 widgetByTitle("Indoor Updated Last", "ui-text");
 widgetByTitle("Outside Temperature", "ui-text");
 widgetByTitle("Outside Pressure", "ui-text");
-widgetByTitle("Sunrise", "ui-text");
-widgetByTitle("Sunset", "ui-text");
-widgetByTitle("Today's Forecast", "ui-text");
-widgetByTitle("Tomorrow's Forecast", "ui-text");
+widgetByTitle("Sunrise", "ui-template");
+widgetByTitle("Sunset", "ui-template");
+widgetByTitle("Today and Tomorrow Forecast", "ui-template");
+widgetByTitle("Air Quality & Allergy", "ui-template");
 const gaugeOrder = flow
   .filter((node) => node.type === "ui-gauge")
   .sort((a, b) => a.order - b.order)
@@ -316,23 +317,47 @@ const gaugeOrder = flow
 if (gaugeOrder !== "Outside Temp,Outside Humidity,Indoor Humidity,Pressure,Hallway (Thermostat),Main Floor,Bedroom") {
   fail("Gauges group order is not Outside Temp, humidity gauges, Pressure, then indoor temperatures: " + gaugeOrder);
 }
-for (const title of ["Outside Temperature", "Outside Pressure", "Sunrise", "Sunset", "Today's Forecast", "Tomorrow's Forecast"]) {
-  const widget = widgetByTitle(title, "ui-text");
+for (const [title, type] of [
+  ["Outside Temperature", "ui-text"],
+  ["Outside Pressure", "ui-text"],
+  ["Sunrise", "ui-template"],
+  ["Sunset", "ui-template"],
+  ["Today and Tomorrow Forecast", "ui-template"],
+  ["Air Quality & Allergy", "ui-template"],
+]) {
+  const widget = widgetByTitle(title, type);
   if (widget.group !== outsideGroup.id) {
     fail(title + " is not in the Outside Weather group");
   }
 }
-const todayForecastWidget = widgetByTitle("Today's Forecast", "ui-text");
-const tomorrowForecastWidget = widgetByTitle("Tomorrow's Forecast", "ui-text");
+if (flow.some((node) => node.label === "Today's Forecast" || node.label === "Tomorrow's Forecast")) {
+  fail("separate Today's Forecast and Tomorrow's Forecast text widgets are still present");
+}
+const aqWidget = widgetByTitle("Air Quality & Allergy", "ui-template");
+const outsideTempWidget = widgetByTitle("Outside Temperature", "ui-text");
+if (aqWidget.order !== 1 || !(aqWidget.order < outsideTempWidget.order)) {
+  fail("Air Quality & Allergy is not the first widget on the left of the top Outside Weather pane");
+}
+if (!/Air Quality/.test(aqWidget.format || "") || !/Allergy/.test(aqWidget.format || "")) {
+  fail("Air Quality & Allergy template does not render air quality and allergy");
+}
+const forecastWidget = widgetByTitle("Today and Tomorrow Forecast", "ui-template");
 if (
-  tomorrowForecastWidget.order !== todayForecastWidget.order + 1 ||
-  tomorrowForecastWidget.width !== todayForecastWidget.width ||
-  tomorrowForecastWidget.height !== todayForecastWidget.height ||
-  tomorrowForecastWidget.layout !== todayForecastWidget.layout ||
-  tomorrowForecastWidget.fontSize !== todayForecastWidget.fontSize ||
-  tomorrowForecastWidget.color !== todayForecastWidget.color
+  forecastWidget.width !== 12 ||
+  !/Today's Forecast/.test(forecastWidget.format || "") ||
+  !/Tomorrow's Forecast/.test(forecastWidget.format || "") ||
+  !/forecast-icon/.test(forecastWidget.format || "") ||
+  !/white-space:\s*normal/.test(forecastWidget.format || "") ||
+  !/gap:\s*4px/.test(forecastWidget.format || "")
 ) {
-  fail("Tomorrow's Forecast is not directly below Today's Forecast in the same style");
+  fail("combined forecast template is missing both days, weather icons, wrapping, or tight spacing");
+}
+for (const [title, marker] of [["Sunrise", "sun-event-icon"], ["Sunset", "sun-event-icon"]]) {
+  const widget = widgetByTitle(title, "ui-template");
+  const format = widget.format || "";
+  if (!format.includes(marker) || format.indexOf(marker) > format.indexOf("sun-event-time") || !format.includes("<svg")) {
+    fail(title + " template does not place an icon above its time");
+  }
 }
 const outsideOrders = flow
   .filter((node) => node.group === outsideGroup.id)
@@ -747,7 +772,7 @@ if (
 ) {
   fail("dashboard is not subscribed to MQTT weather/outside");
 }
-if (!updateOutside || updateOutside.outputs !== 6 || !wiresTo(weatherMqtt, updateOutside.id)) {
+if (!updateOutside || updateOutside.outputs !== 5 || !wiresTo(weatherMqtt, updateOutside.id)) {
   fail("Outside Weather MQTT is not wired to the dashboard updater");
 }
 const storeOutside = flow.find((node) => node.name === "Store Outside Weather");
@@ -765,8 +790,14 @@ if (
 if (!applyOutside || applyOutside.outputs !== 8 || !wiresTo(parseWeather, applyOutside.id) || !wiresTo(weatherMqtt, applyOutside.id)) {
   fail("outside weather lookup is not wired to the gauge and chart updater");
 }
-for (const title of ["Outside Temperature", "Outside Pressure", "Sunrise", "Sunset", "Today's Forecast", "Tomorrow's Forecast"]) {
-  if (!wiresTo(updateOutside, widgetByTitle(title, "ui-text").id)) {
+for (const [title, type] of [
+  ["Outside Temperature", "ui-text"],
+  ["Outside Pressure", "ui-text"],
+  ["Sunrise", "ui-template"],
+  ["Sunset", "ui-template"],
+  ["Today and Tomorrow Forecast", "ui-template"],
+]) {
+  if (!wiresTo(updateOutside, widgetByTitle(title, type).id)) {
     fail("Outside Weather updater is not wired to " + title);
   }
 }
@@ -888,8 +919,8 @@ if (surfacePayload.sunrise !== "6:05 AM" || surfacePayload.sunset !== "8:30 PM")
 }
 
 const outsideDisplayed = runFunction(updateOutside.func, { payload: parsed.payload }, {}, weatherEnv);
-if (!Array.isArray(outsideDisplayed) || outsideDisplayed.length !== 6) {
-  fail("Outside Weather updater did not emit the six dashboard fields");
+if (!Array.isArray(outsideDisplayed) || outsideDisplayed.length !== 5) {
+  fail("Outside Weather updater did not emit the five dashboard fields");
 }
 if (String(outsideDisplayed[0].payload).indexOf("63.9") === -1 || String(outsideDisplayed[1].payload).indexOf("30.27") === -1) {
   fail("Outside Weather dashboard text is missing temperature or pressure");
@@ -897,11 +928,15 @@ if (String(outsideDisplayed[0].payload).indexOf("63.9") === -1 || String(outside
 if (outsideDisplayed[2].payload !== "7:26 AM" || outsideDisplayed[3].payload !== "5:42 PM") {
   fail("Outside Weather dashboard text is missing sunrise or sunset");
 }
-if (String(outsideDisplayed[4].payload).indexOf("Partly cloudy") === -1) {
+const forecastShown = outsideDisplayed[4] && outsideDisplayed[4].payload;
+if (!forecastShown || typeof forecastShown !== "object" || String(forecastShown.today).indexOf("Partly cloudy") === -1) {
   fail("Outside Weather dashboard text is missing today's forecast");
 }
-if (outsideDisplayed[5].payload !== "Slight rain · High 66.4°F / Low 45.1°F · Precip 70%") {
+if (forecastShown.tomorrow !== "Slight rain · High 66.4°F / Low 45.1°F · Precip 70%") {
   fail("Outside Weather dashboard text is missing tomorrow's forecast");
+}
+if (forecastShown.today_code === null || forecastShown.today_code === undefined || forecastShown.tomorrow_code !== 61) {
+  fail("Outside Weather updater did not pass WMO weather codes for the forecast icons: " + JSON.stringify(forecastShown));
 }
 const legacyDisplayed = runFunction(
   updateOutside.func,
@@ -909,7 +944,7 @@ const legacyDisplayed = runFunction(
   {},
   weatherEnv
 );
-if (!Array.isArray(legacyDisplayed) || legacyDisplayed[5].payload !== "—") {
+if (!Array.isArray(legacyDisplayed) || !legacyDisplayed[4] || legacyDisplayed[4].payload.tomorrow !== "—") {
   fail("Outside Weather updater should show a dash for tomorrow until a payload with tomorrow arrives");
 }
 
@@ -1119,6 +1154,110 @@ const coalesced = runFunction(
 );
 if (!coalesced || coalesced[0].payload.temperature !== 71.5 || coalesced[2].payload !== 69.4 || coalesced[9].payload !== 22.5 || coalesced[10].payload !== 39) {
   fail("startup restore did not keep outdoor and indoor gauges from a per-column latest-value row");
+}
+
+
+const pollOutside = flow.find((node) => node.type === "inject" && node.name === "Poll Open-Meteo");
+const buildAq = flow.find((node) => node.name === "Build Air Quality URL");
+const aqRequest = flow.find((node) => node.name === "Open-Meteo Air Quality");
+const parseAq = flow.find((node) => node.name === "Parse Air Quality");
+const buildPollen = flow.find((node) => node.name === "Build Pollen URL");
+const pollenRequest = flow.find((node) => node.name === "Pollen.com Forecast");
+const parsePollen = flow.find((node) => node.name === "Parse Pollen");
+const showAq = flow.find((node) => node.name === "Show Air Quality & Allergy");
+if (
+  !pollOutside ||
+  !buildAq || !aqRequest || !parseAq || !buildPollen || !pollenRequest || !parsePollen || !showAq ||
+  !wiresTo(pollOutside, buildAq.id) ||
+  !wiresTo(buildAq, aqRequest.id) ||
+  !wiresTo(aqRequest, parseAq.id) ||
+  !wiresTo(parseAq, showAq.id) ||
+  !wiresTo(pollOutside, buildPollen.id) ||
+  !wiresTo(buildPollen, pollenRequest.id) ||
+  !wiresTo(pollenRequest, parsePollen.id) ||
+  !wiresTo(parsePollen, showAq.id) ||
+  !wiresTo(showAq, aqWidget.id)
+) {
+  fail("air quality and pollen lookups are not polled with Open-Meteo and wired to the top-left widget");
+}
+
+function runFlowFunction(func, msg, flowStore, envStore) {
+  const flowCtx = {
+    get: function (key) { return flowStore[key]; },
+    set: function (key, value) { flowStore[key] = value; },
+  };
+  const node = { warn: function () {}, error: function () {} };
+  const env = { get: function (key) { return envStore ? envStore[key] : undefined; } };
+  const runner = new Function("msg", "flow", "node", "env", func);
+  return runner(msg, flowCtx, node, env);
+}
+
+const aqUrl = runFlowFunction(buildAq.func, { payload: 1 }, {}, weatherEnv);
+if (
+  !aqUrl ||
+  String(aqUrl.url).indexOf("https://air-quality-api.open-meteo.com/v1/air-quality?latitude=29.56&longitude=-98.23") !== 0 ||
+  String(aqUrl.url).indexOf("us_aqi") === -1 ||
+  /apikey|api_key|key=/i.test(aqUrl.url)
+) {
+  fail("air quality URL is not the free Open-Meteo lookup for the staging coordinates");
+}
+const pollenUrl = runFlowFunction(buildPollen.func, { payload: 1 }, {}, weatherEnv);
+if (
+  !pollenUrl ||
+  pollenUrl.url !== "https://www.pollen.com/api/forecast/current/pollen/78108" ||
+  !pollenUrl.headers ||
+  !pollenUrl.headers.Referer ||
+  /apikey|api_key|key=/i.test(pollenUrl.url)
+) {
+  fail("pollen URL is not the unauthenticated Pollen.com lookup for Cibolo");
+}
+
+const aqFlow = {};
+runFlowFunction(parseAq.func, {
+  statusCode: 200,
+  payload: { current: { us_aqi: 34, pm2_5: 7.2, pm10: 8, ozone: 57 } },
+}, aqFlow, weatherEnv);
+runFlowFunction(parsePollen.func, {
+  statusCode: 200,
+  payload: {
+    Location: {
+      DisplayLocation: "Cibolo, TX",
+      periods: [
+        { Type: "Yesterday", Index: 9.4, Triggers: [{ Name: "Juniper" }] },
+        { Type: "Today", Index: 10.3, Triggers: [{ Name: "Juniper" }] },
+        { Type: "Tomorrow", Index: 9.4, Triggers: [{ Name: "Juniper" }] },
+      ],
+    },
+  },
+}, aqFlow, weatherEnv);
+const aqShown = runFlowFunction(showAq.func, { payload: {} }, aqFlow, weatherEnv);
+if (
+  !aqShown ||
+  aqShown.payload.aqi !== 34 ||
+  aqShown.payload.aqi_category !== "Good" ||
+  String(aqShown.payload.pollutants).indexOf("PM2.5 7.2") === -1 ||
+  String(aqShown.payload.pollutants).indexOf("Ozone 57.0") === -1 ||
+  aqShown.payload.pollen_index !== "10.3" ||
+  aqShown.payload.pollen_level !== "High" ||
+  String(aqShown.payload.pollen_detail).indexOf("Juniper") === -1
+) {
+  fail("air quality and allergy display did not use the live-shaped readings: " + JSON.stringify(aqShown && aqShown.payload));
+}
+const aqMissing = {};
+runFlowFunction(parseAq.func, { statusCode: 503, payload: "" }, aqMissing, weatherEnv);
+runFlowFunction(parsePollen.func, { statusCode: 200, payload: { Location: { periods: [] } } }, aqMissing, weatherEnv);
+const aqUnavailable = runFlowFunction(showAq.func, { payload: {} }, aqMissing, weatherEnv);
+if (
+  !aqUnavailable ||
+  aqUnavailable.payload.aqi !== null ||
+  aqUnavailable.payload.pollen_index !== null ||
+  aqUnavailable.payload.pollutants !== "Air quality unavailable" ||
+  aqUnavailable.payload.pollen_detail !== "Allergy data unavailable"
+) {
+  fail("failed air quality or pollen lookups should show unavailable instead of invented readings");
+}
+if (/29\.5729|-98\.2417/.test(String(buildAq.func) + String(buildPollen.func))) {
+  fail("air quality lookup stores a street-level coordinate");
 }
 
 const wiredIds = new Set(flow.map((node) => node.id));
