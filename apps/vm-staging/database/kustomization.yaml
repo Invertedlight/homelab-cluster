@@ -14,9 +14,11 @@ resources:
   - homelab-postgres-mealie-secret.yaml
   - homelab-postgres-dashboard-secret.yaml
   - homelab-postgres-n8n-james-secret.yaml
+  - linkding-database.yaml
   - mealie-database.yaml
   - dashboard-database.yaml
   - n8n-james-database.yaml
+  - weatherdata-database.yaml
   - homelab-postgres-backup-secret.yaml
   - homelab-postgres-backup-pvc.yaml
   - backup-cronjob.yaml

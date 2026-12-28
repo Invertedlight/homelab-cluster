@@ -1,0 +1,21 @@
+# Node-RED weather flow. The login role `weatherdata` already exists on the
+# live cluster and is not a CNPG managed role: its password stays in Node-RED
+# flows_cred.json, not in a Git Secret. Adding a managed role later needs a
+# SOPS Secret that holds that live password.
+# CloudNativePG 1.31 revokes CONNECT from PUBLIC on databases it creates, so
+# the nightly dump role `backup` needs an explicit CONNECT grant.
+apiVersion: postgresql.cnpg.io/v1
+kind: Database
+metadata:
+  name: weatherdata
+  namespace: database
+spec:
+  cluster:
+    name: homelab-postgres
+  name: weatherdata
+  owner: weatherdata
+  ensure: present
+  permissions:
+    connect:
+      - name: backup
+        type: grant

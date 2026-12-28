@@ -13,9 +13,11 @@ resources:
   - homelab-postgres-backup-secret.yaml
   - garage-cnpg-s3-secret.yaml
   - objectstore-garage.yaml
+  - linkding-database.yaml
   - mealie-database.yaml
   - dashboard-database.yaml
   - n8n-james-database.yaml
+  - weatherdata-database.yaml
 patches:
   - path: barman-plugin.yaml
     target:

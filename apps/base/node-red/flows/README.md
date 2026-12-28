@@ -37,3 +37,7 @@ npm install --prefix /data \
 After importing, configure the MQTT broker for the cluster Mosquitto service
 and re-enter PostgreSQL credentials. `WeatherData` already points at
 `homelab-postgres-rw.database.svc.cluster.local` database `weatherdata`.
+That database is declared by CNPG Database CR `database/weatherdata` on both
+clusters. The login role password stays in `flows_cred.json`. Shared
+PostgreSQL operations, including the nightly dump `CONNECT` grant, are in
+[docs/homelab-postgres.md](../../../../docs/homelab-postgres.md).

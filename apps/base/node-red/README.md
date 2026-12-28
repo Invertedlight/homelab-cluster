@@ -77,7 +77,7 @@ kubectl -n node-red scale deploy/node-red --replicas=0
 kubectl -n node-red scale deploy/node-red --replicas=1
 ```
 
-The init container seeds `/data/flows.json` because the file is gone. The committed export still points the MQTT broker and the DigitalOak PostgreSQL connection at `localhost`, and the database name in that export is `weather data`. It also has the editor unit injects instead of the public switch. After a seed onto a new volume, set the broker to `mosquitto.mosquitto.svc.cluster.local` port `1883` and point PostgreSQL at the database you use in the cluster, then enter those passwords again in the editor. The live volume is expected to already have those hosts configured; a normal Git commit does not copy over that work.
+The init container seeds `/data/flows.json` because the file is gone. The committed export still points the MQTT broker and the DigitalOak PostgreSQL connection at `localhost`, and the database name in that export is `weather data`. It also has the editor unit injects instead of the public switch. After a seed onto a new volume, set the broker to `mosquitto.mosquitto.svc.cluster.local` port `1883` and point PostgreSQL at database `weatherdata` on `homelab-postgres-rw.database.svc.cluster.local`, then enter those passwords again in the editor. The live volume is expected to already have those hosts configured; a normal Git commit does not copy over that work. Database and dump details are in [docs/homelab-postgres.md](../../../docs/homelab-postgres.md).
 
 ## When you install a palette node
 

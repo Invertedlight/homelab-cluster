@@ -9,6 +9,7 @@ would need cluster ConfigMaps or Secrets.
 
 from __future__ import annotations
 
+import json
 import os
 import re
 import shutil
@@ -50,6 +51,9 @@ ENC_BLOB = re.compile(r"ENC\[[^]]*]")
 YAML_SUFFIXES = (".yaml", ".yml", ".yaml.example", ".yml.example")
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
+# CloudNativePG 1.31 Database.spec.permissions is newer than the catalog
+# commit above. The matching Database schema is vendored under .github/schemas.
+REPO_SCHEMA_ROOT = REPO_ROOT / ".github" / "schemas"
 
 
 def redact(text: str) -> str:
@@ -783,6 +787,17 @@ def local_crd_schema_location(cache: Path) -> str:
     )
 
 
+def repo_schema_location() -> str:
+    return (
+        str(REPO_SCHEMA_ROOT)
+        + "/{{.Group}}/{{.ResourceKind}}_{{.ResourceAPIVersion}}.json"
+    )
+
+
+def repo_schema_file(group: str, kind: str, version: str) -> Path:
+    return REPO_SCHEMA_ROOT / group / f"{kind}_{version}.json"
+
+
 def kubeconform_schema_locations(cache: Path) -> list[str]:
     """Local registries first. kubeconform stops on a download error, so a
     remote 404-probe must not run before a cached local file can satisfy
@@ -791,6 +806,8 @@ def kubeconform_schema_locations(cache: Path) -> list[str]:
     locations: list[str] = []
     if kubernetes_schema_dir(cache).is_dir():
         locations.append(str(kubernetes_schema_root(cache)))
+    if REPO_SCHEMA_ROOT.is_dir():
+        locations.append(repo_schema_location())
     locations.append(local_crd_schema_location(cache))
     locations.append("default")
     locations.append(CRDS_CATALOG_URL)
@@ -937,6 +954,8 @@ def prefetch_crd_schemas(text: str, cache: Path) -> None:
         if local_k8s.is_file():
             continue
         group, resource_kind, version = parts
+        if repo_schema_file(group, resource_kind, version).is_file():
+            continue
         dest = crd_catalog_root(cache) / group / f"{resource_kind}_{version}.json"
         missing = dest.with_name(dest.name + ".missing")
         if dest.is_file() and dest.stat().st_size > 0:
@@ -1052,7 +1071,7 @@ def manifest_checks(repo: Path) -> list[str]:
     print(
         "kubeconform -strict"
         f" -kubernetes-version {KUBERNETES_VERSION}"
-        f" -schema-location default and datreeio/CRDs-catalog@{CRDS_CATALOG_SHA[:12]}"
+        f" -schema-location default, .github/schemas, and datreeio/CRDs-catalog@{CRDS_CATALOG_SHA[:12]}"
     )
     print(
         "CustomResourceDefinition is skipped because kubernetes-json-schema does not "
@@ -1264,11 +1283,19 @@ def self_test() -> None:
         assert (resolved / "hashed").is_dir()
         assert (resolved / "crds-catalog").is_dir()
         locations = kubeconform_schema_locations(resolved)
-        assert locations[0].endswith(
-            "/crds-catalog/{{.Group}}/{{.ResourceKind}}_{{.ResourceAPIVersion}}.json"
+        assert repo_schema_location() in locations
+        assert any(
+            location.endswith(
+                "/crds-catalog/{{.Group}}/{{.ResourceKind}}_{{.ResourceAPIVersion}}.json"
+            )
+            for location in locations
         )
         assert "default" in locations
         assert CRDS_CATALOG_URL in locations
+        database_schema = repo_schema_file("postgresql.cnpg.io", "database", "v1")
+        assert database_schema.is_file()
+        schema = json.loads(database_schema.read_text(encoding="utf-8"))
+        assert "permissions" in schema["properties"]["spec"]["properties"]
     finally:
         if previous_cache is None:
             os.environ.pop("KUBECONFORM_CACHE", None)

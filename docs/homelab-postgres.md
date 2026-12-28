@@ -40,19 +40,40 @@ The skynet Cluster spec leaves them unset, and the live parameters match.
 Writes use `homelab-postgres-rw.database.svc.cluster.local:5432`.
 
 Database `linkding` comes from the Cluster `bootstrap.initdb` block (owner
-`linkding`, Secret `database/homelab-postgres-linkding`). There is no `Database`
-CR for it. That same Secret is the managed role. The Linkding Deployment reads
-Secret `linkding/linkding-database` (`LD_DB_USER`, `LD_DB_PASSWORD`) and sets
-`LD_DB_DATABASE` to `linkding`. Both Secrets are SOPS-encrypted. Credentials
-were preserved during migration and were not printed in logs.
+`linkding`, Secret `database/homelab-postgres-linkding`). Database CR
+`linkding` adopts that database so CloudNativePG can keep `CONNECT` for the
+logical-dump role. That same Secret is the managed role. The Linkding
+Deployment reads Secret `linkding/linkding-database` (`LD_DB_USER`,
+`LD_DB_PASSWORD`) and sets `LD_DB_DATABASE` to `linkding`. Both Secrets are
+SOPS-encrypted. Credentials were preserved during migration and were not
+printed in logs.
 
 CNPG `Database` resources in `database` (`ensure: present`):
 
 | Database | CR | Owner | Role Secret | Application Secret |
 | --- | --- | --- | --- | --- |
+| `linkding` | `linkding` | `linkding` | `homelab-postgres-linkding` | `linkding/linkding-database` |
 | `mealie` | `mealie` | `mealie` | `homelab-postgres-mealie` | `mealie/mealie-database` |
 | `dashboard` | `dashboard` | `dashboard` | `homelab-postgres-dashboard` | `cluster-dashboard/cluster-dashboard-database` (`uri`) |
 | `n8n_james` | `n8n-james` | `n8n_james` | `homelab-postgres-n8n-james` | `n8n-james/n8n-credentials` |
+| `weatherdata` | `weatherdata` | `weatherdata` | none in Git | Node-RED `flows_cred.json` on the Node-RED volume |
+
+Each of those Database CRs grants `CONNECT` to role `backup`. Operator 1.31
+revokes `CONNECT` from `PUBLIC` on databases it creates, including the
+`initdb` application database. `pg_read_all_data` lets `backup` read tables
+after it is connected; it does not replace `CONNECT`. A database created
+outside these CRs, including a manual `CREATE DATABASE`, needs
+`GRANT CONNECT ON DATABASE <name> TO backup` or the nightly dump fails with
+`permission denied for database`.
+
+`weatherdata` is the Node-RED weather-flow database (`public.weatherdata`).
+The login role `weatherdata` exists on both clusters and is not a managed
+role. Its password stays in Node-RED `flows_cred.json`. Do not add
+`weatherdata` to `spec.managed.roles` until a SOPS Secret holds that live
+password: CloudNativePG would otherwise set a different password and break
+the flow. The Database CR can adopt the existing database because the owner
+role is already present. A rebuilt cluster needs that role created before
+the Database CR can apply.
 
 The skynet Cluster and the vm-staging Cluster apply the same managed roles:
 `linkding`, `mealie`, `dashboard`, `n8n_james`, and `backup`. Each has
@@ -67,7 +88,7 @@ five roles, with `backup` last. Neither
 Rotate the application Secret and the database-side Secret together. The
 database-side Secret is what CNPG reconciles. Restart the application after the
 new credential is available. A new application needs its own database, owner,
-and Secret.
+Secret, Database CR, and a `CONNECT` grant to `backup`.
 
 ## Migration verification
 
@@ -149,7 +170,15 @@ Logical dump, separate from Garage:
 
 - CronJob `database/homelab-postgres-backup`, schedule `15 2 * * *` in
   `America/Chicago` (02:15). It dumps from a standby (`homelab-postgres-r`) as
-  role `backup` (`pg_read_all_data`).
+  role `backup` (`pg_read_all_data`). The job lists every non-template
+  database and runs `pg_dump` on each one, so `backup` needs `CONNECT` on
+  `postgres` and on every application database. Database CRs grant that
+  privilege on the application databases. On a cluster bootstrapped with
+  operator 1.31, `CONNECT` on `postgres` is revoked from `PUBLIC`; grant it
+  to `backup` after the managed role exists
+  (`GRANT CONNECT ON DATABASE postgres TO backup`). Existing clusters that
+  still have `PUBLIC` `CONNECT` on `postgres` keep working without that
+  grant.
 - The `pg-dump` container image is
   `ghcr.io/cloudnative-pg/postgresql:18.6-standard-trixie`, a newer minor than
   the server image (18.4).
@@ -167,9 +196,10 @@ Logical dump, separate from Garage:
 
 Manual run: `kubectl -n database create job --from=cronjob/homelab-postgres-backup manual-1`
 
-Restore one database from a logical dump: create the role and, for every
-database other than `linkding`, the `Database` through Git if they are missing,
-then from a pod with the dump mounted run
+Restore one database from a logical dump: create the role and the `Database`
+through Git if they are missing, then from a pod with the dump mounted run
 `pg_restore --clean --if-exists --no-owner --role=<owner> -d <db> <db>.dump`
 against `homelab-postgres-rw` as the database owner. Managed role passwords come
-from SOPS secrets, so `globals.sql` is reference only.
+from SOPS secrets, so `globals.sql` is reference only. The `weatherdata` role
+password is not in Git; restore that role from the Node-RED volume credentials
+before the Database CR can reconcile.
