@@ -106,11 +106,17 @@ spec:
                 requests:
                   storage: 2Gi
       config:
+        # Hold firing alerts across a Prometheus or Alertmanager restart
+        # during drain. Chart default is 5m, which is shorter than a local-path
+        # volume reattach plus scrape recovery. Alertmanager 0.35 reads this
+        # under global, not as a top-level or route field.
+        global:
+          resolve_timeout: 10m
         # Setting inhibit_rules replaces the chart default list, so the four
         # chart rules are copied here unchanged. Maintenance rules are added
-        # below them. group_by, group_wait, group_interval, repeat_interval,
-        # and send_resolved are unchanged. Garage inhibits stay in the skynet
-        # release; staging has no Garage.
+        # below them. Default group_wait stays 30s so a real page is not
+        # delayed. NodeInMaintenance keep_firing_for is 15m.
+        # Garage inhibits stay in the skynet release; staging has no Garage.
         inhibit_rules:
           - source_matchers:
               - 'severity = critical'
@@ -141,16 +147,24 @@ spec:
           - source_matchers:
               - 'alertname = NodeInMaintenance'
             target_matchers:
-              - 'alertname != NodeInMaintenance'
+              - 'alertname !~ "NodeInMaintenance|ControlPlaneNodeInMaintenance"'
             equal:
               - node
           # No node label. One marked node mutes these names for the whole cluster
-          # until the label is removed. KubeDaemonSetNotScheduled is the same
-          # DaemonSet failure mode as MisScheduled and RolloutStuck.
+          # until 15m after the label is removed. Includes drain replica and
+          # container-waiting alerts, FluxControllerDown, and monitoring-stack
+          # restart alerts that fired during the vm-staging rolling upgrade.
           - source_matchers:
               - 'alertname = NodeInMaintenance'
             target_matchers:
-              - 'alertname =~ "TargetDown|KubeDaemonSetMisScheduled|KubeDaemonSetRolloutStuck|KubeDaemonSetNotScheduled|KubePodNotReady"'
+              - 'alertname =~ "TargetDown|KubeDaemonSetMisScheduled|KubeDaemonSetRolloutStuck|KubeDaemonSetNotScheduled|KubePodNotReady|KubePodCrashLooping|KubeDeploymentGenerationMismatch|KubeDeploymentReplicasMismatch|KubeDeploymentRolloutStuck|KubeStatefulSetReplicasMismatch|KubeStatefulSetGenerationMismatch|KubeStatefulSetUpdateNotRolledOut|KubeContainerWaiting|KubeHpaReplicasMismatch|KubePdbNotEnoughHealthyPods|FluxControllerDown|PrometheusNotConnectedToAlertmanagers|PrometheusErrorSendingAlertsToSomeAlertmanagers|PrometheusErrorSendingAlertsToAnyAlertmanager|PrometheusNotificationQueueRunningFull|PrometheusMissingRuleEvaluations|AlertmanagerFailedToSendAlerts|AlertmanagerClusterFailedToSendAlerts|AlertmanagerClusterDown|AlertmanagerClusterCrashlooping|ConfigReloaderSidecarErrors"'
+          # etcd default rules are off on staging, but the inhibit stays so a
+          # later etcd scrape matches skynet. Mute API disruption the same way.
+          # Worker maintenance still pages a real etcd or API failure.
+          - source_matchers:
+              - 'alertname = ControlPlaneNodeInMaintenance'
+            target_matchers:
+              - 'alertname =~ "etcdMembersDown|etcdInsufficientMembers|etcdNoLeader|etcdHighNumberOfLeaderChanges|etcdMemberCommunicationSlow|etcdHighNumberOfFailedProposals|etcdHighNumberOfFailedGRPCRequests|etcdGRPCRequestsSlow|KubeClientErrors|KubeAPIDown|KubeAPIInstanceUnreachable|KubeAggregatedAPIDown|KubeAggregatedAPIErrors"'
         route:
           group_by: ["namespace", "alertname"]
           group_wait: 30s
@@ -174,10 +188,11 @@ spec:
               group_interval: 1m
               repeat_interval: 30m
             # Watchdog and InfoInhibitor are always firing; keep them off the phone.
-            # NodeInMaintenance is an inhibit source only.
+            # NodeInMaintenance and ControlPlaneNodeInMaintenance are inhibit
+            # sources only.
             - receiver: "null"
               matchers:
-                - alertname =~ "Watchdog|InfoInhibitor|NodeInMaintenance"
+                - alertname =~ "Watchdog|InfoInhibitor|NodeInMaintenance|ControlPlaneNodeInMaintenance"
         receivers:
           - name: "null"
           - name: sms

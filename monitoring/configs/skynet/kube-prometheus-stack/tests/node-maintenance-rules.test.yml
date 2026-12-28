@@ -1,0 +1,124 @@
+# promtool unit tests for skynet node-maintenance-alerts.yaml.
+# The runner materializes the PrometheusRule spec as node-maintenance.rules.yml.
+# Series interval is 30s. "1xN" is N+1 samples starting at t=0.
+rule_files:
+  - node-maintenance.rules.yml
+evaluation_interval: 30s
+tests:
+  - interval: 30s
+    input_series:
+      - series: 'kube_node_labels{job="kube-state-metrics",node="skynet-wrk-04",label_maintenance="true"}'
+        values: '1x20 0x80'
+      - series: 'kube_node_role{job="kube-state-metrics",node="skynet-wrk-04",role="worker"}'
+        values: '1x100'
+    alert_rule_test:
+      - eval_time: 0s
+        alertname: NodeInMaintenance
+        exp_alerts:
+          - exp_labels:
+              node: skynet-wrk-04
+              severity: info
+            exp_annotations:
+              summary: Node skynet-wrk-04 is marked for maintenance
+              description: 'Node skynet-wrk-04 has label maintenance=true. This alert is routed to the null receiver. It inhibits SMS for alerts that carry the same node label, and for drain, replica, scrape, and monitoring-restart alerts that have no node label, until 15 minutes after kubectl label node skynet-wrk-04 maintenance-.'
+      - eval_time: 10m
+        alertname: NodeInMaintenance
+        exp_alerts:
+          - exp_labels:
+              node: skynet-wrk-04
+              severity: info
+            exp_annotations:
+              summary: Node skynet-wrk-04 is marked for maintenance
+              description: 'Node skynet-wrk-04 has label maintenance=true. This alert is routed to the null receiver. It inhibits SMS for alerts that carry the same node label, and for drain, replica, scrape, and monitoring-restart alerts that have no node label, until 15 minutes after kubectl label node skynet-wrk-04 maintenance-.'
+      # Label cleared after 10m. keep_firing_for holds the inhibit source.
+      - eval_time: 20m
+        alertname: NodeInMaintenance
+        exp_alerts:
+          - exp_labels:
+              node: skynet-wrk-04
+              severity: info
+            exp_annotations:
+              summary: Node skynet-wrk-04 is marked for maintenance
+              description: 'Node skynet-wrk-04 has label maintenance=true. This alert is routed to the null receiver. It inhibits SMS for alerts that carry the same node label, and for drain, replica, scrape, and monitoring-restart alerts that have no node label, until 15 minutes after kubectl label node skynet-wrk-04 maintenance-.'
+      - eval_time: 26m
+        alertname: NodeInMaintenance
+        exp_alerts: []
+      - eval_time: 0s
+        alertname: GarageNodeInMaintenance
+        exp_alerts:
+          - exp_labels:
+              node: skynet-wrk-04
+              severity: info
+            exp_annotations:
+              summary: Garage node skynet-wrk-04 is marked for maintenance
+              description: 'skynet-wrk-04 hosts Garage (local-path on skynet-wrk-02, skynet-wrk-03, and skynet-wrk-04). This alert is routed to the null receiver. It inhibits GarageClusterUnhealthy, GarageStorageNodesDegraded, and KubeStatefulSetReplicasMismatch for the garage StatefulSet until 15 minutes after maintenance=true is removed.'
+      - eval_time: 20m
+        alertname: GarageNodeInMaintenance
+        exp_alerts:
+          - exp_labels:
+              node: skynet-wrk-04
+              severity: info
+            exp_annotations:
+              summary: Garage node skynet-wrk-04 is marked for maintenance
+              description: 'skynet-wrk-04 hosts Garage (local-path on skynet-wrk-02, skynet-wrk-03, and skynet-wrk-04). This alert is routed to the null receiver. It inhibits GarageClusterUnhealthy, GarageStorageNodesDegraded, and KubeStatefulSetReplicasMismatch for the garage StatefulSet until 15 minutes after maintenance=true is removed.'
+      - eval_time: 26m
+        alertname: GarageNodeInMaintenance
+        exp_alerts: []
+      - eval_time: 0s
+        alertname: ControlPlaneNodeInMaintenance
+        exp_alerts: []
+
+  - interval: 30s
+    input_series:
+      - series: 'kube_node_labels{job="kube-state-metrics",node="skynet-wrk-01",label_maintenance="true"}'
+        values: '1x10'
+      - series: 'kube_node_role{job="kube-state-metrics",node="skynet-wrk-01",role="worker"}'
+        values: '1x10'
+    alert_rule_test:
+      - eval_time: 1m
+        alertname: GarageNodeInMaintenance
+        exp_alerts: []
+      - eval_time: 1m
+        alertname: ControlPlaneNodeInMaintenance
+        exp_alerts: []
+
+  - interval: 30s
+    input_series:
+      - series: 'kube_node_labels{job="kube-state-metrics",node="skynet-cp-02",label_maintenance="true"}'
+        values: '1x20 0x80'
+      - series: 'kube_node_role{job="kube-state-metrics",node="skynet-cp-02",role="control-plane"}'
+        values: '1x100'
+    alert_rule_test:
+      - eval_time: 0s
+        alertname: ControlPlaneNodeInMaintenance
+        exp_alerts:
+          - exp_labels:
+              node: skynet-cp-02
+              severity: info
+            exp_annotations:
+              summary: Control-plane node skynet-cp-02 is marked for maintenance
+              description: 'Control-plane node skynet-cp-02 has label maintenance=true. This alert is routed to the null receiver. It inhibits etcd member and API disruption alerts until 15 minutes after maintenance=true is removed. Worker maintenance does not fire this alert.'
+      - eval_time: 20m
+        alertname: ControlPlaneNodeInMaintenance
+        exp_alerts:
+          - exp_labels:
+              node: skynet-cp-02
+              severity: info
+            exp_annotations:
+              summary: Control-plane node skynet-cp-02 is marked for maintenance
+              description: 'Control-plane node skynet-cp-02 has label maintenance=true. This alert is routed to the null receiver. It inhibits etcd member and API disruption alerts until 15 minutes after maintenance=true is removed. Worker maintenance does not fire this alert.'
+      - eval_time: 26m
+        alertname: ControlPlaneNodeInMaintenance
+        exp_alerts: []
+      - eval_time: 0s
+        alertname: GarageNodeInMaintenance
+        exp_alerts: []
+
+  - interval: 30s
+    input_series:
+      - series: 'kube_node_labels{job="kube-state-metrics",node="skynet-wrk-03",label_maintenance="false"}'
+        values: '1x10'
+    alert_rule_test:
+      - eval_time: 1m
+        alertname: NodeInMaintenance
+        exp_alerts: []

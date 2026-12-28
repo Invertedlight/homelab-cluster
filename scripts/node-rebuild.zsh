@@ -17,7 +17,7 @@ Actions:
   baseline   Ubuntu baseline. Pass reboot to boot 7.0.0-48-generic.
   join       Join the existing cluster.
   packages   os-unattended-upgrades and k3s-upstream-resolv.
-  finish     Uncordon and remove maintenance=true.
+  finish     Uncordon, wait 5 minutes, and remove maintenance=true.
              Requires confirm_node_return=return-one-node.
   verify     Read-only checks.
   all        baseline, join, packages, finish, verify.
