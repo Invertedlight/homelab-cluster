@@ -41,6 +41,7 @@ class SeedConfigTest(unittest.TestCase):
         self.assertTrue(stored["data"]["stable"]["use_x_forwarded_for"])
         self.assertIn("10.42.0.0/16", stored["data"]["stable"]["trusted_proxies"])
         self.assertIn("10.43.0.0/16", stored["data"]["stable"]["trusted_proxies"])
+        self.assertIn("192.168.68.0/24", stored["data"]["stable"]["trusted_proxies"])
         self.assertTrue(stored["data"]["yaml_migration_done"])
         self.assertIsNotNone(stored["data"]["stable"]["created_at"])
         secrets = (self.config / "secrets.yaml").read_text(encoding="utf-8")

@@ -22,7 +22,7 @@ to `http://node-red.node-red.svc.cluster.local:1880/indoor-weather`. Temperature
 - Config, HomeKit pairing, and the recorder database live on PVC `home-assistant-config` (`local-path-workers`, 10Gi) at `/config`. Pairing keys are not stored in Git.
 - The image is pinned to `ghcr.io/home-assistant/home-assistant:2026.12.3`.
 - Init container `seed-config` writes Git templates onto a new volume and leaves later UI or file edits in place. `packages/indoor_weather.yaml` is refreshed from Git on every start. `secrets.yaml` is rewritten from Secret `home-assistant-secrets`.
-- Home Assistant 2026.8+ stores reverse-proxy HTTP settings in `/config/.storage/http`, not in `configuration.yaml`. The seed writes `use_x_forwarded_for: true` and trusted proxies `127.0.0.0/8`, `::1/128`, `10.42.0.0/16` (k3s pods, including Traefik), and `10.43.0.0/16` (k3s Services) so the UI works behind Traefik and Cloudflare Tunnel.
+- Home Assistant 2026.8+ stores reverse-proxy HTTP settings in `/config/.storage/http`, not in `configuration.yaml`. The seed writes `use_x_forwarded_for: true` and trusted proxies `127.0.0.0/8`, `::1/128`, `10.42.0.0/16` (k3s pods), `10.43.0.0/16` (k3s Services), and `192.168.68.0/24` (the vm-staging node LAN) so the UI works behind Traefik and Cloudflare Tunnel. With `hostNetwork: true`, Traefik reaches Home Assistant from its node address (for example `192.168.68.163`) rather than a pod CIDR, and Home Assistant returns HTTP 400 when that proxy is not trusted.
 
 ## 1. Secret, Cloudflare, and first start
 
@@ -61,7 +61,7 @@ If the previous `ecobee-homekit` collector was paired to the Ecobee, unpair that
 
 Open `https://home-assistant-staging.jameshomelab.org` after Cloudflare Access. Create the owner account, set the location, and finish onboarding.
 
-Then open **Settings → System → Network** and confirm **Trust X-Forwarded-For** is on and **Trusted proxies** includes `10.42.0.0/16` and `10.43.0.0/16`. Those values are seeded on a fresh volume. If a later UI change reverts them, put them back; requests from Traefik are blocked when the proxy is not trusted.
+Then open **Settings → System → Network** and confirm **Trust X-Forwarded-For** is on and **Trusted proxies** includes `10.42.0.0/16`, `10.43.0.0/16`, and `192.168.68.0/24`. Those values are seeded on a fresh volume. If a later UI change reverts them, put them back; requests from Traefik are blocked when the proxy is not trusted.
 
 Use America/Chicago if onboarding asks for a time zone. The container already sets `TZ=America/Chicago`.
 
