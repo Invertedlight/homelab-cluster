@@ -38,8 +38,8 @@ outage never interrupts production updates.
 The automation **Post indoor weather to Node-RED (prod and staging)** runs at
 minutes 0, 15, 30, and 45:
 
-- `https://nodered.jameshomelab.org/ui/` shows Hallway, Main Floor, Bedroom, and indoor humidity
-- `https://node-red-staging.jameshomelab.org/ui/` shows the same indoor readings
+- `https://nodered.jameshomelab.org/ui/` and `https://weather.jameshomelab.org/ui/weather` show Hallway, Main Floor, Bedroom, and indoor humidity
+- `https://node-red-staging.jameshomelab.org/ui/` and `https://weather-staging.jameshomelab.org/ui/weather` show the same indoor readings
 - `kubectl -n home-assistant logs deploy/home-assistant` has no `rest_command` 401/403 errors
 
 ## Tests

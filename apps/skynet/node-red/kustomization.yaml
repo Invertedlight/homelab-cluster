@@ -6,5 +6,7 @@ resources:
   # overlay adds the Ingress and the SOPS admin secret, and does not copy them.
   - ../../base/node-red/
   - ingress.yaml
+  - weather-middleware.yaml
+  - weather-ingress.yaml
   # James creates this from node-red-admin-secret.example.yaml and encrypts it with sops.
   - node-red-admin-secret.yaml

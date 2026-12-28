@@ -1,0 +1,15 @@
+# Root-only redirect for weather.jameshomelab.org.
+# Traefik matches redirectRegex against the full request URL. The tunnel
+# origin is HTTP, and Cloudflare may also forward HTTPS, so both schemes
+# are accepted. The replacement is always the public HTTPS dashboard URL.
+# /ui/..., /dashboard/manifest.webmanifest, and /node-red-http-login do
+# not match this regex.
+apiVersion: traefik.io/v1alpha1
+kind: Middleware
+metadata:
+  name: weather-root-redirect
+spec:
+  redirectRegex:
+    regex: ^https?://weather\.jameshomelab\.org/?(\?.*)?$
+    replacement: https://weather.jameshomelab.org/ui/weather${1}
+    permanent: true

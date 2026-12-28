@@ -791,9 +791,70 @@ const skynetKustomization = fs.readFileSync(path.join(repoRoot, "apps/skynet/nod
 if (skynetKustomization.indexOf("weather-flow.json") !== -1 || skynetKustomization.indexOf("configMapGenerator") !== -1) {
   fail("skynet overlay should keep consuming the shared base weather flow");
 }
-if (skynetKustomization.indexOf("weather-ingress.yaml") !== -1 || skynetKustomization.indexOf("weather-staging.jameshomelab.org") !== -1) {
+if (skynetKustomization.indexOf("weather-ingress.yaml") === -1 || skynetKustomization.indexOf("weather-middleware.yaml") === -1) {
+  fail("skynet overlay does not include the weather hostname Ingress and redirect middleware");
+}
+if (skynetKustomization.indexOf("weather-staging.jameshomelab.org") !== -1) {
   fail("skynet overlay should not publish the staging weather hostname");
 }
+const skynetEditorIngress = fs.readFileSync(path.join(repoRoot, "apps/skynet/node-red/ingress.yaml"), "utf8");
+if (skynetEditorIngress.indexOf("nodered.jameshomelab.org") === -1) {
+  fail("skynet editor Ingress lost nodered.jameshomelab.org");
+}
+if (skynetEditorIngress.indexOf("tls:") === -1) {
+  fail("skynet editor Ingress lost production TLS");
+}
+const skynetWeatherIngress = fs.readFileSync(path.join(repoRoot, "apps/skynet/node-red/weather-ingress.yaml"), "utf8");
+const skynetWeatherMiddleware = fs.readFileSync(path.join(repoRoot, "apps/skynet/node-red/weather-middleware.yaml"), "utf8");
+if (skynetWeatherIngress.indexOf("weather.jameshomelab.org") === -1) {
+  fail("skynet weather Ingress does not use weather.jameshomelab.org");
+}
+if (skynetWeatherIngress.indexOf("weather-staging.jameshomelab.org") !== -1) {
+  fail("skynet weather Ingress still uses the staging weather hostname");
+}
+if (skynetWeatherIngress.indexOf("dashboard.jameshomelab.org/name: \"Weather\"") === -1) {
+  fail("skynet weather Ingress does not publish the Weather dashboard card");
+}
+if (skynetWeatherIngress.indexOf("path: /ui") === -1 || skynetWeatherIngress.indexOf("path: /dashboard/manifest.webmanifest") === -1 || skynetWeatherIngress.indexOf("path: /node-red-http-login") === -1) {
+  fail("skynet weather Ingress does not proxy Dashboard 2.0 assets, the PWA manifest, and the HTTP login path");
+}
+if (skynetWeatherIngress.indexOf("pathType: Exact") === -1 || skynetWeatherIngress.indexOf("node-red-weather-root-redirect@kubernetescrd") === -1) {
+  fail("skynet weather root redirect is not isolated on an Exact / Ingress with the Traefik middleware annotation");
+}
+if ((skynetWeatherIngress.match(/^  tls:$/gm) || []).length !== 2) {
+  fail("skynet weather Ingresses are missing production TLS for weather.jameshomelab.org");
+}
+if (skynetWeatherMiddleware.indexOf("kind: Middleware") === -1 || skynetWeatherMiddleware.indexOf("redirectRegex:") === -1) {
+  fail("skynet weather middleware is not a Traefik redirectRegex");
+}
+if (skynetWeatherMiddleware.indexOf("regex: ^https?://weather\\.jameshomelab\\.org/?(\\?.*)?$") === -1) {
+  fail("skynet weather middleware regex is not limited to the weather host root");
+}
+if (skynetWeatherMiddleware.indexOf("replacement: https://weather.jameshomelab.org/ui/weather${1}") === -1) {
+  fail("skynet weather middleware does not redirect the root path to /ui/weather");
+}
+const skynetWeatherRoot = /^https?:\/\/weather\.jameshomelab\.org\/?(\?.*)?$/;
+[
+  "https://weather.jameshomelab.org/",
+  "http://weather.jameshomelab.org/",
+  "https://weather.jameshomelab.org/?x=1",
+].forEach(function (url) {
+  if (!skynetWeatherRoot.test(url)) {
+    fail("skynet weather root redirect regex missed " + url);
+  }
+});
+[
+  "https://weather.jameshomelab.org/ui/weather",
+  "https://weather.jameshomelab.org/ui/socket.io/?EIO=4&transport=polling",
+  "https://weather.jameshomelab.org/dashboard/manifest.webmanifest",
+  "https://weather.jameshomelab.org/node-red-http-login",
+].forEach(function (url) {
+  if (skynetWeatherRoot.test(url)) {
+    fail("skynet weather root redirect regex matched a proxied path: " + url);
+  }
+});
+ok("skynet weather hostname redirects only / and keeps the editor host");
+
 
 const deps = palette.dependencies || {};
 if (deps["@flowfuse/node-red-dashboard"] !== "~1.41.0") {
