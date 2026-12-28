@@ -5,6 +5,7 @@ resources:
   - cluster-dashboard
   - database
   - devpod
+  - home-assistant
   - linkding
   - mealie
   - mosquitto

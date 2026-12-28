@@ -1,25 +1,54 @@
-# Staging-only Home Assistant for Ecobee HomeKit Device pairing,
-# HomeKit Bridge back to Apple Home, and 15-minute indoor weather POSTs
-# to vm-staging Node-RED. Production apps/skynet does not list this directory.
+# Staging overlay for apps/base/home-assistant.
+# Production Home Assistant (apps/skynet/home-assistant) owns the single Ecobee
+# HomeKit Device pairing and posts indoor weather to both production and staging
+# Node-RED. This overlay disables the staging Ecobee posting automation so
+# staging does not duplicate-post.
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 namespace: home-assistant
 resources:
-  - namespace.yaml
-  - pvc.yaml
-  - service.yaml
+  - ../../base/home-assistant/
   - ingress.yaml
-  - deployment.yaml
+patches:
+  - target:
+      version: v1
+      kind: Namespace
+      name: home-assistant
+    patch: |-
+      - op: add
+        path: /metadata/labels/app.kubernetes.io~1part-of
+        value: vm-staging
+  - target:
+      group: apps
+      version: v1
+      kind: Deployment
+      name: home-assistant
+    patch: |-
+      - op: add
+        path: /spec/template/metadata/labels/homelab.jameshomelab.org~1schedule
+        value: vm-staging
+      - op: replace
+        path: /spec/template/spec/affinity
+        value:
+          nodeAffinity:
+            requiredDuringSchedulingIgnoredDuringExecution:
+              nodeSelectorTerms:
+                - matchExpressions:
+                    - key: node-role.kubernetes.io/control-plane
+                      operator: DoesNotExist
+  - target:
+      version: v1
+      kind: PersistentVolumeClaim
+      name: home-assistant-config
+    patch: |-
+      - op: replace
+        path: /spec/storageClassName
+        value: local-path-workers
 configMapGenerator:
   - name: home-assistant-templates
+    behavior: merge
     files:
-      - seed_config.py
-      - configuration.yaml
-      - automations.yaml
-      - scripts.yaml
-      - scenes.yaml
       - indoor_weather.yaml
-      - http-storage.json
 images:
   - name: ghcr.io/home-assistant/home-assistant
     newTag: "2026.12.3"

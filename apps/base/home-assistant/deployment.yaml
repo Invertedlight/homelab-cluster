@@ -18,7 +18,6 @@ spec:
     metadata:
       labels:
         app: home-assistant
-        homelab.jameshomelab.org/schedule: vm-staging
     spec:
       automountServiceAccountToken: false
       enableServiceLinks: false
@@ -33,8 +32,9 @@ spec:
           requiredDuringSchedulingIgnoredDuringExecution:
             nodeSelectorTerms:
               - matchExpressions:
-                  - key: node-role.kubernetes.io/control-plane
-                    operator: DoesNotExist
+                  - key: kubernetes.io/hostname
+                    operator: In
+                    values: [skynet-wrk-01, skynet-wrk-02, skynet-wrk-03, skynet-wrk-04]
       initContainers:
         - name: seed-config
           image: ghcr.io/home-assistant/home-assistant:2026.12.3
@@ -54,6 +54,30 @@ spec:
                 secretKeyRef:
                   name: home-assistant-secrets
                   key: node-red-password
+                  optional: true
+            - name: STAGING_NODE_RED_USERNAME
+              valueFrom:
+                secretKeyRef:
+                  name: home-assistant-secrets
+                  key: staging-node-red-user
+                  optional: true
+            - name: STAGING_NODE_RED_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: home-assistant-secrets
+                  key: staging-node-red-password
+                  optional: true
+            - name: STAGING_CF_ACCESS_CLIENT_ID
+              valueFrom:
+                secretKeyRef:
+                  name: home-assistant-secrets
+                  key: staging-cf-access-client-id
+                  optional: true
+            - name: STAGING_CF_ACCESS_CLIENT_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: home-assistant-secrets
+                  key: staging-cf-access-client-secret
                   optional: true
           resources:
             requests:
