@@ -69,13 +69,3 @@ patches:
 images:
   - name: nodered/node-red
     newTag: "5.0.12-24"
-# Staging weather-flow override. configMapGenerator merge replaces the
-# weather-flow.json key from the base gitops ConfigMap and leaves every
-# other base key in place. Settings, auth, and the palette still come from
-# apps/base/node-red. Production (apps/skynet/node-red) does not use this
-# overlay, so skynet keeps the shared base flow until a follow-up PR.
-configMapGenerator:
-  - name: node-red-gitops
-    behavior: merge
-    files:
-      - flows/weather-flow.json

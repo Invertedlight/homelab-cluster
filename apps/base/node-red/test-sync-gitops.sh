@@ -526,9 +526,5 @@ grep -q "node-red-http-login" "$ROOT/README.md" || fail "README does not name th
 grep -q "only when" "$ROOT/README.md" || fail "README does not say flows.json is seeded only when missing"
 node "$ROOT/test-dashboard-auth.js" || fail "dashboard auth checks failed"
 node "$ROOT/test-weather-flow.js" || fail "weather flow checks failed"
-STAGING_TEST="$ROOT/../../vm-staging/node-red/test-weather-flow.js"
-if [ -f "$STAGING_TEST" ]; then
-  node "$STAGING_TEST" || fail "staging weather flow checks failed"
-fi
 
 echo "all node-red gitops sync tests passed"
