@@ -628,7 +628,7 @@
     "group": "6dd2fb88d99ba040",
     "order": 1,
     "width": 6,
-    "height": 3,
+    "height": 1,
     "name": "",
     "label": "Altitude",
     "layout": "row-center",
@@ -687,7 +687,7 @@
     "group": "6dd2fb88d99ba040",
     "order": 2,
     "width": 6,
-    "height": 3,
+    "height": 1,
     "name": "",
     "label": "Humidity",
     "layout": "row-center",
@@ -1050,7 +1050,7 @@
     "type": "function",
     "z": "e957afae9c5319c9",
     "name": "Chart Pressure",
-    "func": "var inHG_to_hPa = 33.8638866667;\n\nvar pressure = global.get(\"pressure\");\n\n// Conver to hPA if pressure is in inHg mode.\nif (global.get(\"Toggle_units\") == false) {\n    pressure = pressure * inHG_to_hPa ;\n}\n\n// { topic: \"temperature\", payload: 22 }\nmsg.payload =  parseFloat(pressure.toFixed(2));\nmsg.topic = \"Pressure\";\n\nreturn msg;",
+    "func": "var inHG_to_hPa = 33.8638866667;\n\nvar pressure = global.get(\"pressure\");\n\n// Conver to hPA if pressure is in inHg mode.\nif (global.get(\"Toggle_units\") == false) {\n    pressure = pressure * inHG_to_hPa ;\n}\n\n// { topic: \"temperature\", payload: 22 }\nmsg.action = \"append\";\nmsg.topic = \"Pressure\";\nmsg.payload = {\n    topic: \"Pressure\",\n    payload: parseFloat(pressure.toFixed(2)),\n    timestamp: Date.now()\n};\n\nreturn msg;",
     "outputs": 1,
     "noerr": 0,
     "initialize": "",
@@ -1087,8 +1087,8 @@
     "type": "function",
     "z": "e957afae9c5319c9",
     "name": "Load Chart History",
-    "func": "function finite(value) {\n    if (value === null || value === undefined || value === \"\") {\n        return null;\n    }\n    var n = typeof value === \"number\" ? value : parseFloat(value);\n    return Number.isFinite(n) ? n : null;\n}\nfunction timestampMs(row) {\n    if (row.timestamp !== null && row.timestamp !== undefined && row.timestamp !== \"\") {\n        var n = Number(row.timestamp);\n        if (Number.isFinite(n)) {\n            return n < 1e12 ? n * 1000 : n;\n        }\n    }\n    if (row.timelog) {\n        var parsed = new Date(row.timelog).getTime();\n        if (Number.isFinite(parsed)) {\n            return parsed;\n        }\n    }\n    return null;\n}\nfunction addPoint(list, topic, value, timestamp) {\n    var n = finite(value);\n    if (n === null || timestamp === null) {\n        return;\n    }\n    list.push({ topic: topic, payload: n, timestamp: timestamp });\n}\n\nvar rows = [];\nif (msg.payload && Array.isArray(msg.payload.rows)) {\n    rows = msg.payload.rows;\n} else if (Array.isArray(msg.payload)) {\n    rows = msg.payload;\n}\n\nvar temperatures = [];\nvar humidities = [];\nfor (var i = 0; i < rows.length; i++) {\n    var row = rows[i] || {};\n    var timestamp = timestampMs(row);\n    addPoint(temperatures, \"Outdoor\", row.temperature, timestamp);\n    addPoint(temperatures, \"Hallway\", row.indoor_temp_hallway, timestamp);\n    addPoint(temperatures, \"Main Floor\", row.indoor_temp_main_floor, timestamp);\n    addPoint(temperatures, \"Bedroom\", row.indoor_temp_bedroom, timestamp);\n    addPoint(humidities, \"Outdoor\", row.humidity, timestamp);\n    addPoint(humidities, \"Indoor\", row.indoor_humidity, timestamp);\n}\n\n// Replace loads every series together. Live MQTT/HTTP points use action append\n// so an outdoor or indoor update cannot wipe the other series.\nreturn [\n    { action: \"replace\", topic: \"Temperature History\", payload: temperatures },\n    { action: \"replace\", topic: \"Humidity History\", payload: humidities }\n];",
-    "outputs": 2,
+    "func": "function finite(value) {\n    if (value === null || value === undefined || value === \"\") {\n        return null;\n    }\n    var n = typeof value === \"number\" ? value : parseFloat(value);\n    return Number.isFinite(n) ? n : null;\n}\nfunction timestampMs(row) {\n    if (row.timestamp !== null && row.timestamp !== undefined && row.timestamp !== \"\") {\n        var n = Number(row.timestamp);\n        if (Number.isFinite(n)) {\n            return n < 1e12 ? n * 1000 : n;\n        }\n    }\n    if (row.timelog) {\n        var parsed = new Date(row.timelog).getTime();\n        if (Number.isFinite(parsed)) {\n            return parsed;\n        }\n    }\n    return null;\n}\nfunction addPoint(list, topic, value, timestamp) {\n    var n = finite(value);\n    if (n === null || timestamp === null) {\n        return;\n    }\n    list.push({ topic: topic, payload: n, timestamp: timestamp });\n    if (earliest === null || timestamp < earliest) {\n        earliest = timestamp;\n    }\n}\n\nvar rows = [];\nif (msg.payload && Array.isArray(msg.payload.rows)) {\n    rows = msg.payload.rows;\n} else if (Array.isArray(msg.payload)) {\n    rows = msg.payload;\n}\n\nvar temperatures = [];\nvar earliest = null;\nvar humidities = [];\nvar pressures = [];\nfor (var i = 0; i < rows.length; i++) {\n    var row = rows[i] || {};\n    var timestamp = timestampMs(row);\n    addPoint(temperatures, \"Outdoor\", row.temperature, timestamp);\n    addPoint(temperatures, \"Hallway\", row.indoor_temp_hallway, timestamp);\n    addPoint(temperatures, \"Main Floor\", row.indoor_temp_main_floor, timestamp);\n    addPoint(temperatures, \"Bedroom\", row.indoor_temp_bedroom, timestamp);\n    addPoint(humidities, \"Outdoor\", row.humidity, timestamp);\n    addPoint(humidities, \"Indoor\", row.indoor_humidity, timestamp);\n    addPoint(pressures, \"Pressure\", row.pressure, timestamp);\n}\n\n// Replace loads every series together. Live MQTT/HTTP points use action append\n// so an outdoor or indoor update cannot wipe the other series.\n// Start the time axis 45 minutes before the first stored reading so a lone\n// indoor point at the left edge is drawn whole instead of half cut off.\nvar axisPad = null;\nif (earliest !== null) {\n    axisPad = { ui_update: { chartOptions: { xAxis: { min: earliest - 45 * 60 * 1000 } } } };\n}\nfunction withPad(out) {\n    if (axisPad) {\n        out.ui_update = axisPad.ui_update;\n    }\n    return out;\n}\nreturn [\n    withPad({ action: \"replace\", topic: \"Temperature History\", payload: temperatures }),\n    withPad({ action: \"replace\", topic: \"Humidity History\", payload: humidities }),\n    withPad({ action: \"replace\", topic: \"Pressure History\", payload: pressures })\n];",
+    "outputs": 3,
     "noerr": 0,
     "initialize": "",
     "finalize": "",
@@ -1101,6 +1101,9 @@
       ],
       [
         "90ba46d7d4d368e5"
+      ],
+      [
+        "32b70472627c1f89"
       ]
     ]
   },
@@ -1150,16 +1153,16 @@
     "order": 10,
     "chartType": "line",
     "category": "topic",
-    "categoryType": "msg",
+    "categoryType": "property",
     "xAxisLabel": "",
-    "xAxisProperty": "",
-    "xAxisPropertyType": "timestamp",
+    "xAxisProperty": "timestamp",
+    "xAxisPropertyType": "property",
     "xAxisType": "time",
     "xAxisFormat": "{M}/{d} - {HH}:{mm}:{ss}",
     "xAxisFormatType": "custom",
     "yAxisLabel": "",
     "yAxisProperty": "payload",
-    "yAxisPropertyType": "msg",
+    "yAxisPropertyType": "property",
     "ymin": "",
     "ymax": "",
     "action": "append",
@@ -1224,7 +1227,7 @@
     "action": "append",
     "stackSeries": false,
     "pointShape": "circle",
-    "pointRadius": 0,
+    "pointRadius": 6,
     "showLegend": true,
     "removeOlder": 4,
     "removeOlderUnit": "86400",
@@ -1353,7 +1356,7 @@
     "action": "append",
     "stackSeries": false,
     "pointShape": "circle",
-    "pointRadius": 0,
+    "pointRadius": 6,
     "showLegend": true,
     "removeOlder": 4,
     "removeOlderUnit": "86400",
@@ -1445,7 +1448,7 @@
     "name": "Weather status",
     "order": 3,
     "width": 2,
-    "height": 2,
+    "height": 1,
     "head": "",
     "format": "<template>\n  <div class=\"weather-status\">\n    <span class=\"weather-led\" :class=\"ledClass\"></span>\n    <span class=\"weather-status-label\">{{ statusText }}</span>\n  </div>\n</template>\n<script>\nexport default {\n  computed: {\n    online: function () {\n      const value = this.msg && this.msg.payload;\n      return value === true || value === \"true\" || value === 1 || value === \"1\";\n    },\n    ledClass: function () {\n      return this.online ? \"on\" : \"off\";\n    },\n    statusText: function () {\n      return this.online ? \"Online\" : \"Offline\";\n    }\n  }\n}\n</script>\n",
     "storeOutMessages": true,
@@ -1505,7 +1508,7 @@
     "group": "6dd2fb88d99ba040",
     "order": 4,
     "width": 5,
-    "height": 2,
+    "height": 1,
     "name": "",
     "label": "Updated Last: ",
     "layout": "row-left",
@@ -1551,7 +1554,7 @@
     "width": 0,
     "height": 0,
     "head": "",
-    "format": ".weather-status {\n  display: flex;\n  align-items: center;\n  gap: 8px;\n  min-height: 32px;\n}\n.weather-led {\n  display: inline-block;\n  width: 15px;\n  height: 15px;\n  border-radius: 50%;\n  background: #666666;\n}\n.weather-led.on { background: #008000; }\n.weather-led.off { background: #ff0000; }\n.weather-status-label {\n  color: #eeeeee;\n  font-size: 1.1em;\n}\n.nrdb-ui-text .nrdb-ui-text-value {\n  color: #eeeeee;\n}\n.nrdb-ui-group { margin-bottom: 4px; }\n",
+    "format": ".weather-status {\n  display: flex;\n  align-items: center;\n  gap: 8px;\n  min-height: 32px;\n}\n.weather-led {\n  display: inline-block;\n  width: 15px;\n  height: 15px;\n  border-radius: 50%;\n  background: #666666;\n}\n.weather-led.on { background: #008000; }\n.weather-led.off { background: #ff0000; }\n.weather-status-label {\n  color: #eeeeee;\n  font-size: 1.1em;\n}\n.nrdb-ui-text .nrdb-ui-text-value {\n  color: #eeeeee;\n}\n.nrdb-ui-group { margin-bottom: 4px; }\n\n/* Outside Weather: less space below the pane title */\n#nrdb-ui-group-c8f1a4d70e2b3956 .v-card-item {\n  padding-top: 6px;\n  padding-bottom: 2px;\n}\n#nrdb-ui-group-c8f1a4d70e2b3956 > .v-card > .v-card-text {\n  padding-bottom: 8px;\n}\n/* Outside Weather: pull the daily forecast up toward the row above.\n   The forecast widget keeps its 3-row height so wrapped phone text is not clipped. */\n#nrdb-ui-widget-3b4e7180d5f602c9 .forecast-stack {\n  justify-content: flex-start;\n  padding-top: 0;\n  margin-top: -6px;\n}\n/* Weather Data: tighter gaps and less empty room around the text rows */\n#nrdb-ui-group-6dd2fb88d99ba040 .nrdb-layout-group--grid {\n  gap: 6px;\n}\n#nrdb-ui-group-6dd2fb88d99ba040 .v-card-item {\n  padding-top: 6px;\n  padding-bottom: 2px;\n}\n#nrdb-ui-group-6dd2fb88d99ba040 > .v-card > .v-card-text {\n  padding-bottom: 8px;\n}\n",
     "storeOutMessages": true,
     "passthru": true,
     "resendOnRefresh": true,
@@ -1713,7 +1716,7 @@
     "group": "6dd2fb88d99ba040",
     "order": 6,
     "width": 6,
-    "height": 3,
+    "height": 1,
     "name": "",
     "label": "Indoor Humidity",
     "layout": "row-center",
@@ -1888,7 +1891,7 @@
     "group": "6dd2fb88d99ba040",
     "order": 7,
     "width": 6,
-    "height": 3,
+    "height": 1,
     "name": "",
     "label": "Indoor Updated Last",
     "layout": "row-left",
@@ -1969,7 +1972,7 @@
         "vt": "str"
       }
     ],
-    "repeat": "1800",
+    "repeat": "600",
     "crontab": "",
     "once": true,
     "onceDelay": 1,
@@ -1980,7 +1983,9 @@
     "y": 1560,
     "wires": [
       [
-        "e0f3c6d92a4b5178"
+        "e0f3c6d92a4b5178",
+        "b1d4e7a02c5f8396",
+        "e7c3a91d5b204f68"
       ]
     ]
   },
@@ -2093,8 +2098,8 @@
     "type": "function",
     "z": "e957afae9c5319c9",
     "name": "Update Outside Weather",
-    "func": "function asObject(payload) {\n    if (typeof payload === \"string\") {\n        try {\n            payload = JSON.parse(payload);\n        } catch (err) {\n            return null;\n        }\n    }\n    return payload && typeof payload === \"object\" ? payload : null;\n}\nfunction textMsg(value) {\n    var out = RED.util.cloneMessage(msg);\n    out.payload = (value === null || value === undefined || value === \"\") ? \"—\" : String(value);\n    return out;\n}\nfunction numberText(value, suffix, digits) {\n    var n = typeof value === \"number\" ? value : parseFloat(value);\n    if (!Number.isFinite(n)) {\n        return textMsg(null);\n    }\n    return textMsg(n.toFixed(digits) + suffix);\n}\n\nvar weather = asObject(msg.payload);\nif (!weather) {\n    return null;\n}\nvar forecast = weather.forecast;\nif (!forecast) {\n    forecast = weather.condition || \"—\";\n    if (weather.high_f != null || weather.low_f != null) {\n        forecast += \" · High \" + (weather.high_f == null ? \"—\" : Number(weather.high_f).toFixed(1)) + \"°F / Low \" + (weather.low_f == null ? \"—\" : Number(weather.low_f).toFixed(1)) + \"°F\";\n    }\n    if (weather.precip_probability != null) {\n        forecast += \" · Precip \" + Math.round(weather.precip_probability) + \"%\";\n    }\n}\nvar tomorrowForecast = weather.tomorrow_forecast;\nif (!tomorrowForecast && (weather.tomorrow_condition || weather.tomorrow_high_f != null || weather.tomorrow_low_f != null || weather.tomorrow_precip_probability != null)) {\n    tomorrowForecast = weather.tomorrow_condition || \"—\";\n    if (weather.tomorrow_high_f != null || weather.tomorrow_low_f != null) {\n        tomorrowForecast += \" · High \" + (weather.tomorrow_high_f == null ? \"—\" : Number(weather.tomorrow_high_f).toFixed(1)) + \"°F / Low \" + (weather.tomorrow_low_f == null ? \"—\" : Number(weather.tomorrow_low_f).toFixed(1)) + \"°F\";\n    }\n    if (weather.tomorrow_precip_probability != null) {\n        tomorrowForecast += \" · Precip \" + Math.round(weather.tomorrow_precip_probability) + \"%\";\n    }\n}\nvar pressureText = \"—\";\nif (weather.pressure_inhg != null && Number.isFinite(Number(weather.pressure_inhg))) {\n    pressureText = Number(weather.pressure_inhg).toFixed(2) + \" inHg\";\n    if (weather.pressure_hpa != null && Number.isFinite(Number(weather.pressure_hpa))) {\n        pressureText += \" / \" + Number(weather.pressure_hpa).toFixed(1) + \" hPa\";\n    }\n}\nreturn [\n    numberText(weather.temperature_f, \" °F\", 1),\n    textMsg(pressureText),\n    textMsg(weather.sunrise),\n    textMsg(weather.sunset),\n    textMsg(forecast),\n    textMsg(tomorrowForecast)\n];",
-    "outputs": 6,
+    "func": "function asObject(payload) {\n    if (typeof payload === \"string\") {\n        try {\n            payload = JSON.parse(payload);\n        } catch (err) {\n            return null;\n        }\n    }\n    return payload && typeof payload === \"object\" ? payload : null;\n}\nfunction textMsg(value) {\n    var out = RED.util.cloneMessage(msg);\n    out.payload = (value === null || value === undefined || value === \"\") ? \"—\" : String(value);\n    return out;\n}\nfunction numberText(value, suffix, digits) {\n    var n = typeof value === \"number\" ? value : parseFloat(value);\n    if (!Number.isFinite(n)) {\n        return textMsg(null);\n    }\n    return textMsg(n.toFixed(digits) + suffix);\n}\n\nvar weather = asObject(msg.payload);\nif (!weather) {\n    return null;\n}\nvar forecast = weather.forecast;\nif (!forecast) {\n    forecast = weather.condition || \"—\";\n    if (weather.high_f != null || weather.low_f != null) {\n        forecast += \" · High \" + (weather.high_f == null ? \"—\" : Number(weather.high_f).toFixed(1)) + \"°F / Low \" + (weather.low_f == null ? \"—\" : Number(weather.low_f).toFixed(1)) + \"°F\";\n    }\n    if (weather.precip_probability != null) {\n        forecast += \" · Precip \" + Math.round(weather.precip_probability) + \"%\";\n    }\n}\nvar tomorrowForecast = weather.tomorrow_forecast;\nif (!tomorrowForecast && (weather.tomorrow_condition || weather.tomorrow_high_f != null || weather.tomorrow_low_f != null || weather.tomorrow_precip_probability != null)) {\n    tomorrowForecast = weather.tomorrow_condition || \"—\";\n    if (weather.tomorrow_high_f != null || weather.tomorrow_low_f != null) {\n        tomorrowForecast += \" · High \" + (weather.tomorrow_high_f == null ? \"—\" : Number(weather.tomorrow_high_f).toFixed(1)) + \"°F / Low \" + (weather.tomorrow_low_f == null ? \"—\" : Number(weather.tomorrow_low_f).toFixed(1)) + \"°F\";\n    }\n    if (weather.tomorrow_precip_probability != null) {\n        tomorrowForecast += \" · Precip \" + Math.round(weather.tomorrow_precip_probability) + \"%\";\n    }\n}\nvar pressureText = \"—\";\nif (weather.pressure_inhg != null && Number.isFinite(Number(weather.pressure_inhg))) {\n    pressureText = Number(weather.pressure_inhg).toFixed(2) + \" inHg\";\n    if (weather.pressure_hpa != null && Number.isFinite(Number(weather.pressure_hpa))) {\n        pressureText += \" / \" + Number(weather.pressure_hpa).toFixed(1) + \" hPa\";\n    }\n}\nfunction finiteCode(value) {\n    if (value === null || value === undefined || value === \"\") {\n        return null;\n    }\n    var n = typeof value === \"number\" ? value : parseFloat(value);\n    return Number.isFinite(n) ? n : null;\n}\nvar forecastMsg = RED.util.cloneMessage(msg);\nforecastMsg.payload = {\n    today: (forecast === null || forecast === undefined || forecast === \"\") ? \"—\" : String(forecast),\n    tomorrow: (tomorrowForecast === null || tomorrowForecast === undefined || tomorrowForecast === \"\") ? \"—\" : String(tomorrowForecast),\n    today_code: finiteCode(weather.weather_code),\n    tomorrow_code: finiteCode(weather.tomorrow_weather_code)\n};\nreturn [\n    numberText(weather.temperature_f, \" °F\", 1),\n    textMsg(pressureText),\n    textMsg(weather.sunrise),\n    textMsg(weather.sunset),\n    forecastMsg\n];",
+    "outputs": 5,
     "noerr": 0,
     "initialize": "",
     "finalize": "",
@@ -2116,9 +2121,6 @@
       ],
       [
         "3b4e7180d5f602c9"
-      ],
-      [
-        "b7e3c9a15d2f4860"
       ]
     ]
   },
@@ -2127,8 +2129,8 @@
     "type": "ui-text",
     "z": "e957afae9c5319c9",
     "group": "c8f1a4d70e2b3956",
-    "order": 1,
-    "width": 3,
+    "order": 2,
+    "width": 4,
     "height": 2,
     "name": "",
     "label": "Outside Temperature",
@@ -2149,8 +2151,8 @@
     "type": "ui-text",
     "z": "e957afae9c5319c9",
     "group": "c8f1a4d70e2b3956",
-    "order": 2,
-    "width": 3,
+    "order": 3,
+    "width": 4,
     "height": 2,
     "name": "",
     "label": "Outside Pressure",
@@ -2168,91 +2170,75 @@
   },
   {
     "id": "192c5f68b3d4e0a7",
-    "type": "ui-text",
+    "type": "ui-template",
     "z": "e957afae9c5319c9",
     "group": "c8f1a4d70e2b3956",
-    "order": 3,
-    "width": 3,
+    "page": "",
+    "ui": "",
+    "name": "Sunrise",
+    "order": 4,
+    "width": 4,
     "height": 2,
-    "name": "",
-    "label": "Sunrise",
-    "layout": "row-center",
-    "style": true,
-    "font": "",
-    "fontSize": 22,
-    "color": "#eeeeee",
+    "head": "",
+    "format": "<template>\n  <div class=\"sun-event\">\n    <div class=\"sun-event-icon\"><svg viewBox=\"0 0 64 64\" width=\"42\" height=\"42\" aria-hidden=\"true\"><path d=\"M14 40a18 18 0 0 1 36 0\" fill=\"#f5c542\"/><line x1=\"8\" y1=\"44\" x2=\"56\" y2=\"44\" stroke=\"#f0d48a\" stroke-width=\"3.5\" stroke-linecap=\"round\"/><g stroke=\"#f5c542\" stroke-width=\"3.5\" stroke-linecap=\"round\"><line x1=\"32\" y1=\"8\" x2=\"32\" y2=\"16\"/><line x1=\"12\" y1=\"20\" x2=\"18\" y2=\"25\"/><line x1=\"52\" y1=\"20\" x2=\"46\" y2=\"25\"/></g><polyline points=\"26,54 32,48 38,54\" fill=\"none\" stroke=\"#eeeeee\" stroke-width=\"3\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/></svg></div>\n    <div class=\"sun-event-label\">Sunrise</div>\n    <div class=\"sun-event-time\">{{ time }}</div>\n  </div>\n</template>\n<script>\nexport default {\n  computed: {\n    time: function () {\n      const value = this.msg && this.msg.payload;\n      if (value === null || value === undefined || value === \"\") return \"—\";\n      if (typeof value === \"object\") return value.time || \"—\";\n      return String(value);\n    }\n  }\n}\n</script>\n<style>\n.sun-event {\n  display: flex;\n  flex-direction: column;\n  align-items: center;\n  justify-content: center;\n  gap: 2px;\n  height: 100%;\n  color: #eeeeee;\n  text-align: center;\n}\n.sun-event-icon { line-height: 0; }\n.sun-event-label { font-size: 0.95em; color: #eeeeee; }\n.sun-event-time { font-size: 22px; font-weight: 600; color: #eeeeee; }\n</style>\n",
+    "storeOutMessages": true,
+    "passthru": false,
+    "resendOnRefresh": true,
+    "templateScope": "local",
     "className": "",
     "x": 720,
     "y": 1720,
-    "wires": [],
-    "value": "payload",
-    "valueType": "msg"
+    "wires": [
+      []
+    ]
   },
   {
     "id": "2a3d6079c4e5f1b8",
-    "type": "ui-text",
+    "type": "ui-template",
     "z": "e957afae9c5319c9",
     "group": "c8f1a4d70e2b3956",
-    "order": 4,
-    "width": 3,
+    "page": "",
+    "ui": "",
+    "name": "Sunset",
+    "order": 5,
+    "width": 4,
     "height": 2,
-    "name": "",
-    "label": "Sunset",
-    "layout": "row-center",
-    "style": true,
-    "font": "",
-    "fontSize": 22,
-    "color": "#eeeeee",
+    "head": "",
+    "format": "<template>\n  <div class=\"sun-event\">\n    <div class=\"sun-event-icon\"><svg viewBox=\"0 0 64 64\" width=\"42\" height=\"42\" aria-hidden=\"true\"><path d=\"M14 38a18 18 0 0 1 36 0\" fill=\"#f08a3c\"/><line x1=\"8\" y1=\"42\" x2=\"56\" y2=\"42\" stroke=\"#f0b48a\" stroke-width=\"3.5\" stroke-linecap=\"round\"/><g stroke=\"#f08a3c\" stroke-width=\"3.5\" stroke-linecap=\"round\"><line x1=\"32\" y1=\"6\" x2=\"32\" y2=\"14\"/><line x1=\"12\" y1=\"18\" x2=\"18\" y2=\"23\"/><line x1=\"52\" y1=\"18\" x2=\"46\" y2=\"23\"/></g><polyline points=\"26,48 32,54 38,48\" fill=\"none\" stroke=\"#eeeeee\" stroke-width=\"3\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/></svg></div>\n    <div class=\"sun-event-label\">Sunset</div>\n    <div class=\"sun-event-time\">{{ time }}</div>\n  </div>\n</template>\n<script>\nexport default {\n  computed: {\n    time: function () {\n      const value = this.msg && this.msg.payload;\n      if (value === null || value === undefined || value === \"\") return \"—\";\n      if (typeof value === \"object\") return value.time || \"—\";\n      return String(value);\n    }\n  }\n}\n</script>\n<style>\n.sun-event {\n  display: flex;\n  flex-direction: column;\n  align-items: center;\n  justify-content: center;\n  gap: 2px;\n  height: 100%;\n  color: #eeeeee;\n  text-align: center;\n}\n.sun-event-icon { line-height: 0; }\n.sun-event-label { font-size: 0.95em; color: #eeeeee; }\n.sun-event-time { font-size: 22px; font-weight: 600; color: #eeeeee; }\n</style>\n",
+    "storeOutMessages": true,
+    "passthru": false,
+    "resendOnRefresh": true,
+    "templateScope": "local",
     "className": "",
     "x": 720,
     "y": 1760,
-    "wires": [],
-    "value": "payload",
-    "valueType": "msg"
+    "wires": [
+      []
+    ]
   },
   {
     "id": "3b4e7180d5f602c9",
-    "type": "ui-text",
+    "type": "ui-template",
     "z": "e957afae9c5319c9",
     "group": "c8f1a4d70e2b3956",
-    "order": 5,
+    "page": "",
+    "ui": "",
+    "name": "Today and Tomorrow Forecast",
+    "order": 6,
     "width": 12,
-    "height": 2,
-    "name": "",
-    "label": "Today's Forecast",
-    "layout": "row-center",
-    "style": true,
-    "font": "",
-    "fontSize": 18,
-    "color": "#eeeeee",
+    "height": 3,
+    "head": "",
+    "format": "<template>\n  <div class=\"forecast-stack\">\n    <div class=\"forecast-row\">\n      <div class=\"forecast-icon\" v-html=\"todayIcon\"></div>\n      <div class=\"forecast-text\"><span class=\"forecast-label\">Today's Forecast</span> {{ todayText }}</div>\n    </div>\n    <div class=\"forecast-row\">\n      <div class=\"forecast-icon\" v-html=\"tomorrowIcon\"></div>\n      <div class=\"forecast-text\"><span class=\"forecast-label\">Tomorrow's Forecast</span> {{ tomorrowText }}</div>\n    </div>\n  </div>\n</template>\n<script>\nexport default {\n  methods: {\n    iconSvg: function (code) {\n    const key = this.iconKey(code);\n    const ICONS = {\n      clear: \"<svg viewBox=\\\"0 0 64 64\\\" width=\\\"34\\\" height=\\\"34\\\" aria-hidden=\\\"true\\\"><circle cx=\\\"32\\\" cy=\\\"32\\\" r=\\\"12\\\" fill=\\\"#f5c542\\\"/><g stroke=\\\"#f5c542\\\" stroke-width=\\\"4\\\" stroke-linecap=\\\"round\\\"><line x1=\\\"32\\\" y1=\\\"4\\\" x2=\\\"32\\\" y2=\\\"12\\\"/><line x1=\\\"32\\\" y1=\\\"52\\\" x2=\\\"32\\\" y2=\\\"60\\\"/><line x1=\\\"4\\\" y1=\\\"32\\\" x2=\\\"12\\\" y2=\\\"32\\\"/><line x1=\\\"52\\\" y1=\\\"32\\\" x2=\\\"60\\\" y2=\\\"32\\\"/><line x1=\\\"12\\\" y1=\\\"12\\\" x2=\\\"18\\\" y2=\\\"18\\\"/><line x1=\\\"46\\\" y1=\\\"46\\\" x2=\\\"52\\\" y2=\\\"52\\\"/><line x1=\\\"12\\\" y1=\\\"52\\\" x2=\\\"18\\\" y2=\\\"46\\\"/><line x1=\\\"46\\\" y1=\\\"18\\\" x2=\\\"52\\\" y2=\\\"12\\\"/></g></svg>\",\n      mainly: \"<svg viewBox=\\\"0 0 64 64\\\" width=\\\"34\\\" height=\\\"34\\\" aria-hidden=\\\"true\\\"><circle cx=\\\"26\\\" cy=\\\"24\\\" r=\\\"10\\\" fill=\\\"#f5c542\\\"/><g stroke=\\\"#f5c542\\\" stroke-width=\\\"3.5\\\" stroke-linecap=\\\"round\\\"><line x1=\\\"26\\\" y1=\\\"5\\\" x2=\\\"26\\\" y2=\\\"10\\\"/><line x1=\\\"7\\\" y1=\\\"24\\\" x2=\\\"12\\\" y2=\\\"24\\\"/><line x1=\\\"12\\\" y1=\\\"10\\\" x2=\\\"16\\\" y2=\\\"14\\\"/><line x1=\\\"40\\\" y1=\\\"10\\\" x2=\\\"36\\\" y2=\\\"14\\\"/></g><path d=\\\"M22 50h26a9 9 0 0 0 1-18 13 13 0 0 0-25-2 10 10 0 0 0-2 20z\\\" fill=\\\"#d0d7dc\\\"/></svg>\",\n      partly: \"<svg viewBox=\\\"0 0 64 64\\\" width=\\\"34\\\" height=\\\"34\\\" aria-hidden=\\\"true\\\"><circle cx=\\\"24\\\" cy=\\\"22\\\" r=\\\"9\\\" fill=\\\"#f5c542\\\"/><g stroke=\\\"#f5c542\\\" stroke-width=\\\"3.5\\\" stroke-linecap=\\\"round\\\"><line x1=\\\"24\\\" y1=\\\"4\\\" x2=\\\"24\\\" y2=\\\"9\\\"/><line x1=\\\"6\\\" y1=\\\"22\\\" x2=\\\"11\\\" y2=\\\"22\\\"/><line x1=\\\"11\\\" y1=\\\"9\\\" x2=\\\"15\\\" y2=\\\"13\\\"/></g><path d=\\\"M20 52h28a10 10 0 0 0 1-20 14 14 0 0 0-27-2 11 11 0 0 0-2 22z\\\" fill=\\\"#c5ced6\\\"/><path d=\\\"M14 46h22a8 8 0 0 0 0-16 11 11 0 0 0-21-1 8 8 0 0 0-1 17z\\\" fill=\\\"#e6ebef\\\"/></svg>\",\n      overcast: \"<svg viewBox=\\\"0 0 64 64\\\" width=\\\"34\\\" height=\\\"34\\\" aria-hidden=\\\"true\\\"><path d=\\\"M18 48h30a11 11 0 0 0 1-22 15 15 0 0 0-29-3 12 12 0 0 0-2 25z\\\" fill=\\\"#b0bcc6\\\"/><path d=\\\"M12 52h26a9 9 0 0 0 0-18 12 12 0 0 0-23-2 9 9 0 0 0-3 20z\\\" fill=\\\"#d5dde3\\\"/></svg>\",\n      fog: \"<svg viewBox=\\\"0 0 64 64\\\" width=\\\"34\\\" height=\\\"34\\\" aria-hidden=\\\"true\\\"><path d=\\\"M18 34h28a9 9 0 0 0 0-18 13 13 0 0 0-25-2 10 10 0 0 0-3 20z\\\" fill=\\\"#c5ced6\\\"/><g stroke=\\\"#dfe6ea\\\" stroke-width=\\\"3.5\\\" stroke-linecap=\\\"round\\\"><line x1=\\\"10\\\" y1=\\\"42\\\" x2=\\\"54\\\" y2=\\\"42\\\"/><line x1=\\\"16\\\" y1=\\\"50\\\" x2=\\\"48\\\" y2=\\\"50\\\"/><line x1=\\\"12\\\" y1=\\\"58\\\" x2=\\\"52\\\" y2=\\\"58\\\"/></g></svg>\",\n      drizzle: \"<svg viewBox=\\\"0 0 64 64\\\" width=\\\"34\\\" height=\\\"34\\\" aria-hidden=\\\"true\\\"><path d=\\\"M16 36h30a10 10 0 0 0 1-20 14 14 0 0 0-27-2 11 11 0 0 0-4 22z\\\" fill=\\\"#c5ced6\\\"/><g stroke=\\\"#7ec8f0\\\" stroke-width=\\\"3\\\" stroke-linecap=\\\"round\\\"><line x1=\\\"22\\\" y1=\\\"44\\\" x2=\\\"20\\\" y2=\\\"50\\\"/><line x1=\\\"32\\\" y1=\\\"44\\\" x2=\\\"30\\\" y2=\\\"50\\\"/><line x1=\\\"42\\\" y1=\\\"44\\\" x2=\\\"40\\\" y2=\\\"50\\\"/></g></svg>\",\n      rain: \"<svg viewBox=\\\"0 0 64 64\\\" width=\\\"34\\\" height=\\\"34\\\" aria-hidden=\\\"true\\\"><path d=\\\"M16 34h30a10 10 0 0 0 1-20 14 14 0 0 0-27-2 11 11 0 0 0-4 22z\\\" fill=\\\"#b0bcc6\\\"/><g stroke=\\\"#4aa3df\\\" stroke-width=\\\"3.5\\\" stroke-linecap=\\\"round\\\"><line x1=\\\"22\\\" y1=\\\"42\\\" x2=\\\"18\\\" y2=\\\"54\\\"/><line x1=\\\"32\\\" y1=\\\"42\\\" x2=\\\"28\\\" y2=\\\"54\\\"/><line x1=\\\"42\\\" y1=\\\"42\\\" x2=\\\"38\\\" y2=\\\"54\\\"/></g></svg>\",\n      showers: \"<svg viewBox=\\\"0 0 64 64\\\" width=\\\"34\\\" height=\\\"34\\\" aria-hidden=\\\"true\\\"><circle cx=\\\"46\\\" cy=\\\"16\\\" r=\\\"7\\\" fill=\\\"#f5c542\\\"/><path d=\\\"M14 34h30a10 10 0 0 0 1-20 14 14 0 0 0-27-2 11 11 0 0 0-4 22z\\\" fill=\\\"#c5ced6\\\"/><g stroke=\\\"#4aa3df\\\" stroke-width=\\\"3.5\\\" stroke-linecap=\\\"round\\\"><line x1=\\\"22\\\" y1=\\\"42\\\" x2=\\\"18\\\" y2=\\\"54\\\"/><line x1=\\\"32\\\" y1=\\\"42\\\" x2=\\\"28\\\" y2=\\\"54\\\"/><line x1=\\\"42\\\" y1=\\\"42\\\" x2=\\\"38\\\" y2=\\\"54\\\"/></g></svg>\",\n      snow: \"<svg viewBox=\\\"0 0 64 64\\\" width=\\\"34\\\" height=\\\"34\\\" aria-hidden=\\\"true\\\"><path d=\\\"M16 34h30a10 10 0 0 0 1-20 14 14 0 0 0-27-2 11 11 0 0 0-4 22z\\\" fill=\\\"#d5dde3\\\"/><g fill=\\\"#eaf6ff\\\"><circle cx=\\\"22\\\" cy=\\\"46\\\" r=\\\"3\\\"/><circle cx=\\\"32\\\" cy=\\\"52\\\" r=\\\"3\\\"/><circle cx=\\\"42\\\" cy=\\\"46\\\" r=\\\"3\\\"/><circle cx=\\\"27\\\" cy=\\\"56\\\" r=\\\"2.4\\\"/><circle cx=\\\"38\\\" cy=\\\"56\\\" r=\\\"2.4\\\"/></g></svg>\",\n      thunder: \"<svg viewBox=\\\"0 0 64 64\\\" width=\\\"34\\\" height=\\\"34\\\" aria-hidden=\\\"true\\\"><path d=\\\"M16 32h30a10 10 0 0 0 1-20 14 14 0 0 0-27-2 11 11 0 0 0-4 22z\\\" fill=\\\"#90a0ab\\\"/><polygon points=\\\"34,34 24,48 31,48 27,60 42,44 34,44 39,34\\\" fill=\\\"#f5c542\\\"/></svg>\",\n      unknown: \"<svg viewBox=\\\"0 0 64 64\\\" width=\\\"34\\\" height=\\\"34\\\" aria-hidden=\\\"true\\\"><path d=\\\"M16 40h30a10 10 0 0 0 1-20 14 14 0 0 0-27-2 11 11 0 0 0-4 22z\\\" fill=\\\"#b0bcc6\\\"/></svg>\"\n    };\n    return ICONS[key] || ICONS.unknown;\n    },\n    iconKey: function (code) {\n      const n = Number(code);\n      if (!Number.isFinite(n)) return \"unknown\";\n      if (n === 0) return \"clear\";\n      if (n === 1) return \"mainly\";\n      if (n === 2) return \"partly\";\n      if (n === 3) return \"overcast\";\n      if (n === 45 || n === 48) return \"fog\";\n      if (n >= 51 && n <= 57) return \"drizzle\";\n      if (n >= 61 && n <= 67) return \"rain\";\n      if ((n >= 71 && n <= 77) || n === 85 || n === 86) return \"snow\";\n      if (n >= 80 && n <= 82) return \"showers\";\n      if (n >= 95 && n <= 99) return \"thunder\";\n      return \"unknown\";\n    }\n  },\n  computed: {\n    data: function () {\n      const value = this.msg && this.msg.payload;\n      return value && typeof value === \"object\" ? value : {};\n    },\n    todayText: function () { return this.data.today || \"—\"; },\n    tomorrowText: function () { return this.data.tomorrow || \"—\"; },\n    todayIcon: function () { return this.iconSvg(this.data.today_code); },\n    tomorrowIcon: function () { return this.iconSvg(this.data.tomorrow_code); }\n  }\n}\n</script>\n<style>\n.forecast-stack {\n  display: flex;\n  flex-direction: column;\n  justify-content: center;\n  gap: 4px;\n  height: 100%;\n  padding: 2px 8px;\n  box-sizing: border-box;\n}\n.forecast-row {\n  display: flex;\n  align-items: center;\n  gap: 10px;\n  min-width: 0;\n}\n.forecast-icon {\n  flex: 0 0 36px;\n  width: 36px;\n  line-height: 0;\n}\n.forecast-text {\n  flex: 1 1 auto;\n  min-width: 0;\n  color: #eeeeee;\n  font-size: 18px;\n  line-height: 1.25;\n  white-space: normal;\n  overflow-wrap: anywhere;\n  text-align: left;\n}\n.forecast-label { font-weight: 600; margin-right: 6px; }\n</style>\n",
+    "storeOutMessages": true,
+    "passthru": false,
+    "resendOnRefresh": true,
+    "templateScope": "local",
     "className": "",
     "x": 740,
     "y": 1800,
-    "wires": [],
-    "value": "payload",
-    "valueType": "msg"
-  },
-  {
-    "id": "b7e3c9a15d2f4860",
-    "type": "ui-text",
-    "z": "e957afae9c5319c9",
-    "group": "c8f1a4d70e2b3956",
-    "order": 6,
-    "width": 12,
-    "height": 2,
-    "name": "",
-    "label": "Tomorrow's Forecast",
-    "layout": "row-center",
-    "style": true,
-    "font": "",
-    "fontSize": 18,
-    "color": "#eeeeee",
-    "className": "",
-    "x": 760,
-    "y": 1840,
-    "wires": [],
-    "value": "payload",
-    "valueType": "msg"
+    "wires": [
+      []
+    ]
   },
   {
     "id": "c7a91e4b20d5386f",
@@ -2506,6 +2492,192 @@
     "wires": [
       [
         "c7a91e4b20d5386f"
+      ]
+    ]
+  },
+  {
+    "id": "a8c1e4d70b2f3956",
+    "type": "ui-template",
+    "z": "e957afae9c5319c9",
+    "group": "c8f1a4d70e2b3956",
+    "page": "",
+    "ui": "",
+    "name": "Air Quality & Allergy",
+    "order": 1,
+    "width": 4,
+    "height": 4,
+    "head": "",
+    "format": "<template>\n  <div class=\"aq-card\">\n    <div class=\"aq-title\">Air Quality &amp; Allergy</div>\n    <div class=\"aq-main\">\n      <span class=\"aq-number\">{{ aqiText }}</span>\n      <span class=\"aq-badge\" :style=\"badgeStyle\">{{ aqiCategory }}</span>\n    </div>\n    <div class=\"aq-sub\">US AQI</div>\n    <div class=\"aq-pollutants\">{{ pollutants }}</div>\n    <div class=\"allergy-block\">\n      <div class=\"allergy-title\">Allergy / Pollen</div>\n      <div class=\"allergy-main\">\n        <span class=\"allergy-index\">{{ pollenIndex }}</span>\n        <span class=\"aq-badge\" :style=\"pollenStyle\">{{ pollenLevel }}</span>\n      </div>\n      <div class=\"allergy-detail\">{{ pollenDetail }}</div>\n    </div>\n  </div>\n</template>\n<script>\nexport default {\n  computed: {\n    data: function () {\n      const value = this.msg && this.msg.payload;\n      return value && typeof value === \"object\" ? value : {};\n    },\n    aqiText: function () {\n      return this.data.aqi === null || this.data.aqi === undefined ? \"—\" : String(this.data.aqi);\n    },\n    aqiCategory: function () { return this.data.aqi_category || \"—\"; },\n    badgeStyle: function () {\n      return { background: this.data.aqi_color || \"#555555\", color: this.data.aqi_text_color || \"#111111\" };\n    },\n    pollutants: function () { return this.data.pollutants || \"Waiting for air quality\"; },\n    pollenIndex: function () {\n      return this.data.pollen_index === null || this.data.pollen_index === undefined ? \"—\" : String(this.data.pollen_index);\n    },\n    pollenLevel: function () { return this.data.pollen_level || \"—\"; },\n    pollenStyle: function () {\n      return { background: this.data.pollen_color || \"#555555\", color: this.data.pollen_text_color || \"#111111\" };\n    },\n    pollenDetail: function () { return this.data.pollen_detail || \"Waiting for allergy data\"; }\n  }\n}\n</script>\n<style>\n.aq-card {\n  display: flex;\n  flex-direction: column;\n  justify-content: center;\n  gap: 2px;\n  height: 100%;\n  padding: 4px 10px;\n  box-sizing: border-box;\n  color: #eeeeee;\n  text-align: left;\n}\n.aq-title { font-size: 1.05em; font-weight: 600; }\n.aq-main, .allergy-main { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }\n.aq-number, .allergy-index { font-size: 26px; font-weight: 700; line-height: 1.1; }\n.aq-badge {\n  display: inline-block;\n  border-radius: 10px;\n  padding: 1px 8px;\n  font-size: 0.85em;\n  font-weight: 600;\n}\n.aq-sub, .aq-pollutants, .allergy-detail { font-size: 0.9em; white-space: normal; overflow-wrap: anywhere; }\n.allergy-block { margin-top: 6px; border-top: 1px solid #555555; padding-top: 4px; }\n.allergy-title { font-size: 0.95em; font-weight: 600; }\n</style>\n",
+    "storeOutMessages": true,
+    "passthru": false,
+    "resendOnRefresh": true,
+    "templateScope": "local",
+    "className": "",
+    "x": 760,
+    "y": 1880,
+    "wires": [
+      []
+    ]
+  },
+  {
+    "id": "b1d4e7a02c5f8396",
+    "type": "function",
+    "z": "e957afae9c5319c9",
+    "name": "Build Air Quality URL",
+    "func": "function envNum(name, fallback) {\n    var value = env.get(name);\n    var n = (typeof value === \"number\") ? value : parseFloat(value);\n    return Number.isFinite(n) ? n : fallback;\n}\nvar lat = envNum(\"WEATHER_LAT\", 29.56);\nvar lon = envNum(\"WEATHER_LON\", -98.23);\nmsg.method = \"GET\";\nmsg.url = \"https://air-quality-api.open-meteo.com/v1/air-quality?latitude=\" + lat + \"&longitude=\" + lon\n    + \"&current=us_aqi,pm2_5,pm10,ozone&timezone=America%2FChicago\";\nreturn msg;\n",
+    "outputs": 1,
+    "noerr": 0,
+    "initialize": "",
+    "finalize": "",
+    "libs": [],
+    "x": 400,
+    "y": 1920,
+    "wires": [
+      [
+        "d3f609c24e71a5b8"
+      ]
+    ]
+  },
+  {
+    "id": "d3f609c24e71a5b8",
+    "type": "http request",
+    "z": "e957afae9c5319c9",
+    "name": "Open-Meteo Air Quality",
+    "method": "use",
+    "ret": "obj",
+    "paytoqs": "ignore",
+    "url": "",
+    "tls": "",
+    "persist": false,
+    "proxy": "",
+    "insecureHTTPParser": false,
+    "authType": "",
+    "senderr": false,
+    "headers": [],
+    "x": 660,
+    "y": 1920,
+    "wires": [
+      [
+        "e4a71ad35f82b6c9"
+      ]
+    ]
+  },
+  {
+    "id": "e4a71ad35f82b6c9",
+    "type": "function",
+    "z": "e957afae9c5319c9",
+    "name": "Parse Air Quality",
+    "func": "function finite(value) {\n    if (value === null || value === undefined || value === \"\") {\n        return null;\n    }\n    var n = typeof value === \"number\" ? value : parseFloat(value);\n    return Number.isFinite(n) ? n : null;\n}\nfunction asObject(payload) {\n    if (typeof payload === \"string\") {\n        try { payload = JSON.parse(payload); } catch (err) { return null; }\n    }\n    return payload && typeof payload === \"object\" ? payload : null;\n}\nif (msg.statusCode && msg.statusCode >= 400) {\n    node.warn(\"Open-Meteo air quality request failed with HTTP \" + msg.statusCode);\n    flow.set(\"aq_latest\", { ok: false });\n    return { payload: { source: \"aq\" } };\n}\nvar body = asObject(msg.payload);\nif (!body || body.error || !body.current) {\n    node.warn(\"Open-Meteo air quality payload is missing readings\");\n    flow.set(\"aq_latest\", { ok: false });\n    return { payload: { source: \"aq\" } };\n}\nvar current = body.current;\nflow.set(\"aq_latest\", {\n    ok: true,\n    us_aqi: finite(current.us_aqi),\n    pm2_5: finite(current.pm2_5),\n    pm10: finite(current.pm10),\n    ozone: finite(current.ozone),\n    time: current.time || null\n});\nmsg.payload = { source: \"aq\" };\nreturn msg;\n",
+    "outputs": 1,
+    "noerr": 0,
+    "initialize": "",
+    "finalize": "",
+    "libs": [],
+    "x": 910,
+    "y": 1920,
+    "wires": [
+      [
+        "a6c93cf570a4d8eb"
+      ]
+    ]
+  },
+  {
+    "id": "e7c3a91d5b204f68",
+    "type": "function",
+    "z": "e957afae9c5319c9",
+    "name": "Limit Pollen Lookups",
+    "func": "// Pollen.com updates about once a day, so look it up at most every 2 hours\n// even though the weather poll now runs every 10 minutes.\nvar POLLEN_INTERVAL_MS = 2 * 60 * 60 * 1000;\nvar now = Date.now();\nvar last = context.get(\"lastPollenLookup\");\nif (typeof last === \"number\" && now - last < POLLEN_INTERVAL_MS && now >= last) {\n    return null;\n}\ncontext.set(\"lastPollenLookup\", now);\nreturn msg;",
+    "outputs": 1,
+    "noerr": 0,
+    "initialize": "",
+    "finalize": "",
+    "libs": [],
+    "x": 390,
+    "y": 2040,
+    "wires": [
+      [
+        "c2e5f8b13d6094a7"
+      ]
+    ]
+  },
+  {
+    "id": "c2e5f8b13d6094a7",
+    "type": "function",
+    "z": "e957afae9c5319c9",
+    "name": "Build Pollen URL",
+    "func": "// City-level Cibolo, TX ZIP for the same area as WEATHER_LAT / WEATHER_LON. No street address.\nvar zip = env.get(\"WEATHER_ZIP\") || \"78108\";\nzip = String(zip).replace(/[^0-9]/g, \"\");\nif (zip.length !== 5) {\n    zip = \"78108\";\n}\nmsg.method = \"GET\";\nmsg.url = \"https://www.pollen.com/api/forecast/current/pollen/\" + zip;\nmsg.headers = {\n    \"User-Agent\": \"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36\",\n    \"Referer\": \"https://www.pollen.com/\",\n    \"Accept\": \"application/json\"\n};\nreturn msg;\n",
+    "outputs": 1,
+    "noerr": 0,
+    "initialize": "",
+    "finalize": "",
+    "libs": [],
+    "x": 390,
+    "y": 1980,
+    "wires": [
+      [
+        "f5b82be46093c7da"
+      ]
+    ]
+  },
+  {
+    "id": "f5b82be46093c7da",
+    "type": "http request",
+    "z": "e957afae9c5319c9",
+    "name": "Pollen.com Forecast",
+    "method": "use",
+    "ret": "obj",
+    "paytoqs": "ignore",
+    "url": "",
+    "tls": "",
+    "persist": false,
+    "proxy": "",
+    "insecureHTTPParser": false,
+    "authType": "",
+    "senderr": false,
+    "headers": [],
+    "x": 650,
+    "y": 1980,
+    "wires": [
+      [
+        "96c93cf571a4d8ec"
+      ]
+    ]
+  },
+  {
+    "id": "96c93cf571a4d8ec",
+    "type": "function",
+    "z": "e957afae9c5319c9",
+    "name": "Parse Pollen",
+    "func": "function finite(value) {\n    if (value === null || value === undefined || value === \"\") {\n        return null;\n    }\n    var n = typeof value === \"number\" ? value : parseFloat(value);\n    return Number.isFinite(n) ? n : null;\n}\nfunction asObject(payload) {\n    if (typeof payload === \"string\") {\n        try { payload = JSON.parse(payload); } catch (err) { return null; }\n    }\n    return payload && typeof payload === \"object\" ? payload : null;\n}\nif (msg.statusCode && msg.statusCode >= 400) {\n    node.warn(\"Pollen.com request failed with HTTP \" + msg.statusCode);\n    flow.set(\"pollen_latest\", { ok: false });\n    return { payload: { source: \"pollen\" } };\n}\nvar body = asObject(msg.payload);\nvar location = body && body.Location;\nvar periods = location && Array.isArray(location.periods) ? location.periods : [];\nvar today = null;\nvar tomorrow = null;\nfor (var i = 0; i < periods.length; i++) {\n    if (periods[i] && periods[i].Type === \"Today\") today = periods[i];\n    if (periods[i] && periods[i].Type === \"Tomorrow\") tomorrow = periods[i];\n}\nif (!today || finite(today.Index) === null) {\n    node.warn(\"Pollen.com payload is missing today's index\");\n    flow.set(\"pollen_latest\", { ok: false });\n    return { payload: { source: \"pollen\" } };\n}\nvar triggers = Array.isArray(today.Triggers) ? today.Triggers.map(function (t) { return t && t.Name; }).filter(Boolean) : [];\nflow.set(\"pollen_latest\", {\n    ok: true,\n    index: finite(today.Index),\n    tomorrow_index: tomorrow ? finite(tomorrow.Index) : null,\n    triggers: triggers,\n    location: location.DisplayLocation || null\n});\nmsg.payload = { source: \"pollen\" };\nreturn msg;\n",
+    "outputs": 1,
+    "noerr": 0,
+    "initialize": "",
+    "finalize": "",
+    "libs": [],
+    "x": 890,
+    "y": 1980,
+    "wires": [
+      [
+        "a6c93cf570a4d8eb"
+      ]
+    ]
+  },
+  {
+    "id": "a6c93cf570a4d8eb",
+    "type": "function",
+    "z": "e957afae9c5319c9",
+    "name": "Show Air Quality & Allergy",
+    "func": "function finite(value) {\n    if (value === null || value === undefined || value === \"\") return null;\n    var n = typeof value === \"number\" ? value : parseFloat(value);\n    return Number.isFinite(n) ? n : null;\n}\nfunction aqiCategory(aqi) {\n    if (aqi === null) return { label: \"Unavailable\", color: \"#555555\", text: \"#eeeeee\" };\n    if (aqi <= 50) return { label: \"Good\", color: \"#00e400\", text: \"#111111\" };\n    if (aqi <= 100) return { label: \"Moderate\", color: \"#ffff00\", text: \"#111111\" };\n    if (aqi <= 150) return { label: \"Unhealthy for Sensitive Groups\", color: \"#ff7e00\", text: \"#111111\" };\n    if (aqi <= 200) return { label: \"Unhealthy\", color: \"#ff0000\", text: \"#ffffff\" };\n    if (aqi <= 300) return { label: \"Very Unhealthy\", color: \"#8f3f97\", text: \"#ffffff\" };\n    return { label: \"Hazardous\", color: \"#7e0023\", text: \"#ffffff\" };\n}\n// Pollen.com index scale published on pollen.com: 0-2.4 low, 2.5-4.8 low-medium,\n// 4.9-7.2 medium, 7.3-9.6 medium-high, 9.7-12 high.\nfunction pollenLevel(index) {\n    if (index === null) return { label: \"Unavailable\", color: \"#555555\", text: \"#eeeeee\" };\n    if (index <= 2.4) return { label: \"Low\", color: \"#4caf50\", text: \"#111111\" };\n    if (index <= 4.8) return { label: \"Low-Medium\", color: \"#8dc300\", text: \"#111111\" };\n    if (index <= 7.2) return { label: \"Medium\", color: \"#f2c200\", text: \"#111111\" };\n    if (index <= 9.6) return { label: \"Medium-High\", color: \"#e2841b\", text: \"#111111\" };\n    return { label: \"High\", color: \"#d74302\", text: \"#ffffff\" };\n}\nfunction unit(value, digits) {\n    return value === null ? \"—\" : value.toFixed(digits);\n}\n\nvar aq = flow.get(\"aq_latest\") || {};\nvar pollen = flow.get(\"pollen_latest\") || {};\nvar aqi = aq.ok ? finite(aq.us_aqi) : null;\nvar cat = aqiCategory(aqi);\nvar parts = [];\nif (aq.ok) {\n    parts.push(\"PM2.5 \" + unit(finite(aq.pm2_5), 1) + \" µg/m³\");\n    parts.push(\"PM10 \" + unit(finite(aq.pm10), 1) + \" µg/m³\");\n    parts.push(\"Ozone \" + unit(finite(aq.ozone), 1) + \" µg/m³\");\n}\nvar pollenIndex = pollen.ok ? finite(pollen.index) : null;\nvar level = pollenLevel(pollenIndex);\nvar detail;\nif (!pollen.ok || pollenIndex === null) {\n    detail = \"Allergy data unavailable\";\n} else {\n    var triggers = Array.isArray(pollen.triggers) ? pollen.triggers : [];\n    detail = triggers.length ? (\"Top allergens: \" + triggers.join(\", \")) : \"No predominant allergens reported\";\n    var tomorrow = finite(pollen.tomorrow_index);\n    if (tomorrow !== null) {\n        detail += \" · Tomorrow \" + tomorrow.toFixed(1) + \" (\" + pollenLevel(tomorrow).label + \")\";\n    }\n    detail += \" · Pollen.com\";\n}\nmsg.payload = {\n    aqi: aqi === null ? null : Math.round(aqi),\n    aqi_category: cat.label,\n    aqi_color: cat.color,\n    aqi_text_color: cat.text,\n    pollutants: parts.length ? parts.join(\" · \") : \"Air quality unavailable\",\n    pollen_index: pollenIndex === null ? null : pollenIndex.toFixed(1),\n    pollen_level: level.label,\n    pollen_color: level.color,\n    pollen_text_color: level.text,\n    pollen_detail: detail\n};\nreturn msg;\n",
+    "outputs": 1,
+    "noerr": 0,
+    "initialize": "",
+    "finalize": "",
+    "libs": [],
+    "x": 1160,
+    "y": 1950,
+    "wires": [
+      [
+        "a8c1e4d70b2f3956"
       ]
     ]
   }
