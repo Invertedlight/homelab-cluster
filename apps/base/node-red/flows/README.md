@@ -9,9 +9,11 @@ both production (`skynet`) and `vm-staging`. It includes:
   `weather/outside` publishing/subscription.
 - **Gauges & Charts:** Outside Temp, Outside Humidity, Pressure (with static
   `STATION_ALTITUDE_FT=789.3` sea-level correction), indoor Ecobee gauges,
-  and combined 4-day Temperature (with 1°F ticks), Humidity, and Pressure
-  charts persisted to `public.weatherdata` on
-  `homelab-postgres-rw.database.svc.cluster.local`.
+  and combined 4-day Temperature (5 °F ticks), Humidity (5% ticks), and
+  Pressure (1 hPa ticks, 10 hPa minimum span) charts persisted to
+  `public.weatherdata` on
+  `homelab-postgres-rw.database.svc.cluster.local`. All three charts hide
+  unlabeled sub-ticks.
 - **Indoor ingest:** `POST /indoor-weather` (admin Basic Auth) for Home
   Assistant Ecobee readings.
 - **Public view-only `/ui`:** Dashboard controls accept input only after admin

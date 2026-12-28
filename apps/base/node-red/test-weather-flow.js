@@ -1,4 +1,5 @@
-// Validates the base Dashboard 2.0 weather flow, indoor ingest, and palette (shared by skynet and vm-staging).
+// Validates the shared Dashboard 2.0 weather flow, indoor ingest, palette, and
+// Temperature / Humidity / Pressure chart grids used by skynet and vm-staging.
 "use strict";
 
 const fs = require("fs");
@@ -728,6 +729,17 @@ if (kustomization.indexOf("flows/weather-flow.json") === -1) {
 if (kustomization.indexOf("node-red-gitops") === -1) {
   fail("base kustomization does not define node-red-gitops");
 }
+const stagingKustomization = fs.readFileSync(path.join(repoRoot, "apps/vm-staging/node-red/kustomization.yaml"), "utf8");
+if (stagingKustomization.indexOf("weather-flow.json") !== -1 || stagingKustomization.indexOf("configMapGenerator") !== -1) {
+  fail("staging overlay should consume the shared base weather flow");
+}
+if (fs.existsSync(path.join(repoRoot, "apps/vm-staging/node-red/flows/weather-flow.json"))) {
+  fail("staging weather-flow overlay copy is still present");
+}
+const skynetKustomization = fs.readFileSync(path.join(repoRoot, "apps/skynet/node-red/kustomization.yaml"), "utf8");
+if (skynetKustomization.indexOf("weather-flow.json") !== -1 || skynetKustomization.indexOf("configMapGenerator") !== -1) {
+  fail("skynet overlay should keep consuming the shared base weather flow");
+}
 
 const deps = palette.dependencies || {};
 if (deps["@flowfuse/node-red-dashboard"] !== "~1.41.0") {
@@ -1345,22 +1357,99 @@ try {
   Date.now = realNow;
 }
 
-const historyTickFn = flow.find((node) => node.id === "b8d2f5c01e3a4967");
-const forecastTickTpl = flow.find((node) => node.id === "3b4e7180d5f602c9");
-if (
-  !historyTickFn ||
-  String(historyTickFn.func).indexOf("interval: 1") === -1 ||
-  String(historyTickFn.func).indexOf("1-degree ticks") === -1
-) {
-  fail("base Temperature history loader no longer draws 1-degree ticks");
-}
-if (
-  !forecastTickTpl ||
-  String(forecastTickTpl.format).indexOf("interval: 1") === -1 ||
-  String(forecastTickTpl.format).indexOf("interval !== 1") === -1
-) {
-  fail("base forecast template no longer reapplies 1-degree Temperature ticks");
+function temperatureTickSources(nodes) {
+  const history = nodes.find((node) => node.id === "b8d2f5c01e3a4967");
+  const forecast = nodes.find((node) => node.id === "3b4e7180d5f602c9");
+  return {
+    history: (history && history.func) || "",
+    forecast: (forecast && forecast.format) || "",
+  };
 }
 
-ok("base weather flow is Dashboard 2.0, view-only, and wired for indoor ingest");
+const ticks = temperatureTickSources(flow);
+if (
+  ticks.history.indexOf("interval: 5") === -1 ||
+  ticks.history.indexOf("Humidity chart: 5% major ticks") === -1 ||
+  ticks.history.indexOf("minorTick: { show: false }") === -1 ||
+  ticks.history.indexOf("minorSplitLine: { show: false }") === -1 ||
+  ticks.history.indexOf("1-degree sub-ticks") === -1
+) {
+  fail("history loader does not draw 5-degree Temperature ticks without sub-ticks");
+}
+if (
+  ticks.history.indexOf("Pressure chart: keep 1 hPa divisions") === -1 ||
+  ticks.history.indexOf("interval: 1") === -1 ||
+  ticks.history.indexOf("minSpan = 10") === -1
+) {
+  fail("history loader does not keep 1-unit Pressure ticks with tightened spacing");
+}
+if (
+  ticks.forecast.indexOf("interval: 5") === -1 ||
+  ticks.forecast.indexOf("interval !== 5") === -1 ||
+  ticks.forecast.indexOf("HUM =") === -1 ||
+  ticks.forecast.indexOf("PRESS =") === -1 ||
+  ticks.forecast.indexOf("interval: 1") === -1 ||
+  ticks.forecast.indexOf("interval !== 1") === -1 ||
+  ticks.forecast.indexOf("minorTick: { show: false }") === -1 ||
+  ticks.forecast.indexOf("minorSplitLine: { show: false }") === -1
+) {
+  fail("forecast template does not reapply Humidity 5% ticks and Pressure 1-unit ticks");
+}
+if (
+  !historyOut[0] ||
+  !historyOut[0].ui_update ||
+  !historyOut[0].ui_update.chartOptions ||
+  !historyOut[0].ui_update.chartOptions.yAxis ||
+  historyOut[0].ui_update.chartOptions.yAxis.interval !== 5 ||
+  !historyOut[0].ui_update.chartOptions.yAxis.minorTick ||
+  historyOut[0].ui_update.chartOptions.yAxis.minorTick.show !== false
+) {
+  fail("temperature history replace does not set 5-degree ticks without sub-ticks");
+}
+if (
+  !historyOut[1] ||
+  !historyOut[1].ui_update ||
+  !historyOut[1].ui_update.chartOptions ||
+  !historyOut[1].ui_update.chartOptions.yAxis ||
+  historyOut[1].ui_update.chartOptions.yAxis.interval !== 5 ||
+  historyOut[1].ui_update.chartOptions.yAxis.min !== 20 ||
+  historyOut[1].ui_update.chartOptions.yAxis.max !== 40 ||
+  !historyOut[1].ui_update.chartOptions.yAxis.minorTick ||
+  historyOut[1].ui_update.chartOptions.yAxis.minorTick.show !== false ||
+  !historyOut[1].ui_update.chartOptions.yAxis.minorSplitLine ||
+  historyOut[1].ui_update.chartOptions.yAxis.minorSplitLine.show !== false
+) {
+  fail("humidity history replace does not set 5% ticks snapped to 20-40 without sub-ticks");
+}
+
+const pressureHistoryOut = runFunction(
+  historyFn.func,
+  {
+    payload: {
+      rows: [
+        { timestamp: 1700000000000, pressure: 1008.4 },
+        { timestamp: 1700000060000, pressure: 1011.2 },
+      ],
+    },
+  },
+  {}
+);
+if (
+  !pressureHistoryOut ||
+  !pressureHistoryOut[2] ||
+  !pressureHistoryOut[2].ui_update ||
+  !pressureHistoryOut[2].ui_update.chartOptions ||
+  !pressureHistoryOut[2].ui_update.chartOptions.yAxis ||
+  pressureHistoryOut[2].ui_update.chartOptions.yAxis.interval !== 1 ||
+  pressureHistoryOut[2].ui_update.chartOptions.yAxis.min !== 1005 ||
+  pressureHistoryOut[2].ui_update.chartOptions.yAxis.max !== 1015 ||
+  !pressureHistoryOut[2].ui_update.chartOptions.yAxis.minorTick ||
+  pressureHistoryOut[2].ui_update.chartOptions.yAxis.minorTick.show !== false ||
+  !pressureHistoryOut[2].ui_update.chartOptions.yAxis.minorSplitLine ||
+  pressureHistoryOut[2].ui_update.chartOptions.yAxis.minorSplitLine.show !== false
+) {
+  fail("pressure history replace does not keep 1-unit ticks across a tightened 10 hPa span");
+}
+
+ok("base weather flow is Dashboard 2.0, view-only, wired for indoor ingest, and uses tightened Temperature, Humidity, and Pressure grids");
 console.log("base weather flow checks passed");
