@@ -5,7 +5,7 @@ metadata:
   annotations:
     dashboard.jameshomelab.org/enable: "true"
     dashboard.jameshomelab.org/name: "Node-RED"
-    dashboard.jameshomelab.org/description: "Flow-based automation"
+    dashboard.jameshomelab.org/description: "Flow editor"
 spec:
   ingressClassName: traefik
   rules:

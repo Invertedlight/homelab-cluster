@@ -7,6 +7,8 @@ namespace: node-red
 resources:
   - ../../base/node-red/
   - ingress.yaml
+  - weather-middleware.yaml
+  - weather-ingress.yaml
   - node-red-admin-secret.yaml
 patches:
   - target:

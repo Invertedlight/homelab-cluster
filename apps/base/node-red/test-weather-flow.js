@@ -736,9 +736,63 @@ if (stagingKustomization.indexOf("weather-flow.json") !== -1 || stagingKustomiza
 if (fs.existsSync(path.join(repoRoot, "apps/vm-staging/node-red/flows/weather-flow.json"))) {
   fail("staging weather-flow overlay copy is still present");
 }
+if (stagingKustomization.indexOf("weather-ingress.yaml") === -1 || stagingKustomization.indexOf("weather-middleware.yaml") === -1) {
+  fail("staging overlay does not include the weather hostname Ingress and redirect middleware");
+}
+const stagingEditorIngress = fs.readFileSync(path.join(repoRoot, "apps/vm-staging/node-red/ingress.yaml"), "utf8");
+if (stagingEditorIngress.indexOf("node-red-staging.jameshomelab.org") === -1) {
+  fail("staging editor Ingress lost node-red-staging.jameshomelab.org");
+}
+const weatherIngress = fs.readFileSync(path.join(repoRoot, "apps/vm-staging/node-red/weather-ingress.yaml"), "utf8");
+const weatherMiddleware = fs.readFileSync(path.join(repoRoot, "apps/vm-staging/node-red/weather-middleware.yaml"), "utf8");
+if (weatherIngress.indexOf("weather-staging.jameshomelab.org") === -1) {
+  fail("weather Ingress does not use weather-staging.jameshomelab.org");
+}
+if (weatherIngress.indexOf("dashboard.jameshomelab.org/name: \"Weather\"") === -1) {
+  fail("weather Ingress does not publish the Weather dashboard card");
+}
+if (weatherIngress.indexOf("path: /ui") === -1 || weatherIngress.indexOf("path: /dashboard/manifest.webmanifest") === -1 || weatherIngress.indexOf("path: /node-red-http-login") === -1) {
+  fail("weather Ingress does not proxy Dashboard 2.0 assets, the PWA manifest, and the HTTP login path");
+}
+if (weatherIngress.indexOf("pathType: Exact") === -1 || weatherIngress.indexOf("node-red-weather-root-redirect@kubernetescrd") === -1) {
+  fail("weather root redirect is not isolated on an Exact / Ingress with the Traefik middleware annotation");
+}
+if (weatherMiddleware.indexOf("kind: Middleware") === -1 || weatherMiddleware.indexOf("redirectRegex:") === -1) {
+  fail("weather middleware is not a Traefik redirectRegex");
+}
+if (weatherMiddleware.indexOf("regex: ^https?://weather-staging\\.jameshomelab\\.org/?(\\?.*)?$") === -1) {
+  fail("weather middleware regex is not limited to the weather host root");
+}
+if (weatherMiddleware.indexOf("replacement: https://weather-staging.jameshomelab.org/ui/weather${1}") === -1) {
+  fail("weather middleware does not redirect the root path to /ui/weather");
+}
+const weatherRoot = /^https?:\/\/weather-staging\.jameshomelab\.org\/?(\?.*)?$/;
+[
+  "https://weather-staging.jameshomelab.org/",
+  "http://weather-staging.jameshomelab.org/",
+  "https://weather-staging.jameshomelab.org/?x=1",
+].forEach(function (url) {
+  if (!weatherRoot.test(url)) {
+    fail("weather root redirect regex missed " + url);
+  }
+});
+[
+  "https://weather-staging.jameshomelab.org/ui/weather",
+  "https://weather-staging.jameshomelab.org/ui/socket.io/?EIO=4&transport=polling",
+  "https://weather-staging.jameshomelab.org/dashboard/manifest.webmanifest",
+  "https://weather-staging.jameshomelab.org/node-red-http-login",
+].forEach(function (url) {
+  if (weatherRoot.test(url)) {
+    fail("weather root redirect regex matched a proxied path: " + url);
+  }
+});
+ok("staging weather hostname redirects only / and keeps the editor host");
 const skynetKustomization = fs.readFileSync(path.join(repoRoot, "apps/skynet/node-red/kustomization.yaml"), "utf8");
 if (skynetKustomization.indexOf("weather-flow.json") !== -1 || skynetKustomization.indexOf("configMapGenerator") !== -1) {
   fail("skynet overlay should keep consuming the shared base weather flow");
+}
+if (skynetKustomization.indexOf("weather-ingress.yaml") !== -1 || skynetKustomization.indexOf("weather-staging.jameshomelab.org") !== -1) {
+  fail("skynet overlay should not publish the staging weather hostname");
 }
 
 const deps = palette.dependencies || {};
