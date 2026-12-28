@@ -628,7 +628,7 @@
     "group": "6dd2fb88d99ba040",
     "order": 1,
     "width": 6,
-    "height": 3,
+    "height": 1,
     "name": "",
     "label": "Altitude",
     "layout": "row-center",
@@ -687,7 +687,7 @@
     "group": "6dd2fb88d99ba040",
     "order": 2,
     "width": 6,
-    "height": 3,
+    "height": 1,
     "name": "",
     "label": "Humidity",
     "layout": "row-center",
@@ -1050,7 +1050,7 @@
     "type": "function",
     "z": "e957afae9c5319c9",
     "name": "Chart Pressure",
-    "func": "var inHG_to_hPa = 33.8638866667;\n\nvar pressure = global.get(\"pressure\");\n\n// Conver to hPA if pressure is in inHg mode.\nif (global.get(\"Toggle_units\") == false) {\n    pressure = pressure * inHG_to_hPa ;\n}\n\n// { topic: \"temperature\", payload: 22 }\nmsg.payload =  parseFloat(pressure.toFixed(2));\nmsg.topic = \"Pressure\";\n\nreturn msg;",
+    "func": "var inHG_to_hPa = 33.8638866667;\n\nvar pressure = global.get(\"pressure\");\n\n// Conver to hPA if pressure is in inHg mode.\nif (global.get(\"Toggle_units\") == false) {\n    pressure = pressure * inHG_to_hPa ;\n}\n\n// { topic: \"temperature\", payload: 22 }\nmsg.action = \"append\";\nmsg.topic = \"Pressure\";\nmsg.payload = {\n    topic: \"Pressure\",\n    payload: parseFloat(pressure.toFixed(2)),\n    timestamp: Date.now()\n};\n\nreturn msg;",
     "outputs": 1,
     "noerr": 0,
     "initialize": "",
@@ -1087,8 +1087,8 @@
     "type": "function",
     "z": "e957afae9c5319c9",
     "name": "Load Chart History",
-    "func": "function finite(value) {\n    if (value === null || value === undefined || value === \"\") {\n        return null;\n    }\n    var n = typeof value === \"number\" ? value : parseFloat(value);\n    return Number.isFinite(n) ? n : null;\n}\nfunction timestampMs(row) {\n    if (row.timestamp !== null && row.timestamp !== undefined && row.timestamp !== \"\") {\n        var n = Number(row.timestamp);\n        if (Number.isFinite(n)) {\n            return n < 1e12 ? n * 1000 : n;\n        }\n    }\n    if (row.timelog) {\n        var parsed = new Date(row.timelog).getTime();\n        if (Number.isFinite(parsed)) {\n            return parsed;\n        }\n    }\n    return null;\n}\nfunction addPoint(list, topic, value, timestamp) {\n    var n = finite(value);\n    if (n === null || timestamp === null) {\n        return;\n    }\n    list.push({ topic: topic, payload: n, timestamp: timestamp });\n}\n\nvar rows = [];\nif (msg.payload && Array.isArray(msg.payload.rows)) {\n    rows = msg.payload.rows;\n} else if (Array.isArray(msg.payload)) {\n    rows = msg.payload;\n}\n\nvar temperatures = [];\nvar humidities = [];\nfor (var i = 0; i < rows.length; i++) {\n    var row = rows[i] || {};\n    var timestamp = timestampMs(row);\n    addPoint(temperatures, \"Outdoor\", row.temperature, timestamp);\n    addPoint(temperatures, \"Hallway\", row.indoor_temp_hallway, timestamp);\n    addPoint(temperatures, \"Main Floor\", row.indoor_temp_main_floor, timestamp);\n    addPoint(temperatures, \"Bedroom\", row.indoor_temp_bedroom, timestamp);\n    addPoint(humidities, \"Outdoor\", row.humidity, timestamp);\n    addPoint(humidities, \"Indoor\", row.indoor_humidity, timestamp);\n}\n\n// Replace loads every series together. Live MQTT/HTTP points use action append\n// so an outdoor or indoor update cannot wipe the other series.\nreturn [\n    { action: \"replace\", topic: \"Temperature History\", payload: temperatures },\n    { action: \"replace\", topic: \"Humidity History\", payload: humidities }\n];",
-    "outputs": 2,
+    "func": "function finite(value) {\n    if (value === null || value === undefined || value === \"\") {\n        return null;\n    }\n    var n = typeof value === \"number\" ? value : parseFloat(value);\n    return Number.isFinite(n) ? n : null;\n}\nfunction timestampMs(row) {\n    if (row.timestamp !== null && row.timestamp !== undefined && row.timestamp !== \"\") {\n        var n = Number(row.timestamp);\n        if (Number.isFinite(n)) {\n            return n < 1e12 ? n * 1000 : n;\n        }\n    }\n    if (row.timelog) {\n        var parsed = new Date(row.timelog).getTime();\n        if (Number.isFinite(parsed)) {\n            return parsed;\n        }\n    }\n    return null;\n}\nfunction addPoint(list, topic, value, timestamp) {\n    var n = finite(value);\n    if (n === null || timestamp === null) {\n        return;\n    }\n    list.push({ topic: topic, payload: n, timestamp: timestamp });\n    if (earliest === null || timestamp < earliest) {\n        earliest = timestamp;\n    }\n}\n\nvar rows = [];\nif (msg.payload && Array.isArray(msg.payload.rows)) {\n    rows = msg.payload.rows;\n} else if (Array.isArray(msg.payload)) {\n    rows = msg.payload;\n}\n\nvar temperatures = [];\nvar earliest = null;\nvar humidities = [];\nvar pressures = [];\nfor (var i = 0; i < rows.length; i++) {\n    var row = rows[i] || {};\n    var timestamp = timestampMs(row);\n    addPoint(temperatures, \"Outdoor\", row.temperature, timestamp);\n    addPoint(temperatures, \"Hallway\", row.indoor_temp_hallway, timestamp);\n    addPoint(temperatures, \"Main Floor\", row.indoor_temp_main_floor, timestamp);\n    addPoint(temperatures, \"Bedroom\", row.indoor_temp_bedroom, timestamp);\n    addPoint(humidities, \"Outdoor\", row.humidity, timestamp);\n    addPoint(humidities, \"Indoor\", row.indoor_humidity, timestamp);\n    addPoint(pressures, \"Pressure\", row.pressure, timestamp);\n}\n\n// Replace loads every series together. Live MQTT/HTTP points use action append\n// so an outdoor or indoor update cannot wipe the other series.\n// Start the time axis 45 minutes before the first stored reading so a lone\n// indoor point at the left edge is drawn whole instead of half cut off.\nvar axisPad = null;\nif (earliest !== null) {\n    axisPad = { ui_update: { chartOptions: { xAxis: { min: earliest - 45 * 60 * 1000 } } } };\n}\nfunction withPad(out) {\n    if (axisPad) {\n        out.ui_update = axisPad.ui_update;\n    }\n    return out;\n}\nreturn [\n    withPad({ action: \"replace\", topic: \"Temperature History\", payload: temperatures }),\n    withPad({ action: \"replace\", topic: \"Humidity History\", payload: humidities }),\n    withPad({ action: \"replace\", topic: \"Pressure History\", payload: pressures })\n];",
+    "outputs": 3,
     "noerr": 0,
     "initialize": "",
     "finalize": "",
@@ -1101,6 +1101,9 @@
       ],
       [
         "90ba46d7d4d368e5"
+      ],
+      [
+        "32b70472627c1f89"
       ]
     ]
   },
@@ -1150,16 +1153,16 @@
     "order": 10,
     "chartType": "line",
     "category": "topic",
-    "categoryType": "msg",
+    "categoryType": "property",
     "xAxisLabel": "",
-    "xAxisProperty": "",
-    "xAxisPropertyType": "timestamp",
+    "xAxisProperty": "timestamp",
+    "xAxisPropertyType": "property",
     "xAxisType": "time",
     "xAxisFormat": "{M}/{d} - {HH}:{mm}:{ss}",
     "xAxisFormatType": "custom",
     "yAxisLabel": "",
     "yAxisProperty": "payload",
-    "yAxisPropertyType": "msg",
+    "yAxisPropertyType": "property",
     "ymin": "",
     "ymax": "",
     "action": "append",
@@ -1224,7 +1227,7 @@
     "action": "append",
     "stackSeries": false,
     "pointShape": "circle",
-    "pointRadius": 0,
+    "pointRadius": 6,
     "showLegend": true,
     "removeOlder": 4,
     "removeOlderUnit": "86400",
@@ -1353,7 +1356,7 @@
     "action": "append",
     "stackSeries": false,
     "pointShape": "circle",
-    "pointRadius": 0,
+    "pointRadius": 6,
     "showLegend": true,
     "removeOlder": 4,
     "removeOlderUnit": "86400",
@@ -1445,7 +1448,7 @@
     "name": "Weather status",
     "order": 3,
     "width": 2,
-    "height": 2,
+    "height": 1,
     "head": "",
     "format": "<template>\n  <div class=\"weather-status\">\n    <span class=\"weather-led\" :class=\"ledClass\"></span>\n    <span class=\"weather-status-label\">{{ statusText }}</span>\n  </div>\n</template>\n<script>\nexport default {\n  computed: {\n    online: function () {\n      const value = this.msg && this.msg.payload;\n      return value === true || value === \"true\" || value === 1 || value === \"1\";\n    },\n    ledClass: function () {\n      return this.online ? \"on\" : \"off\";\n    },\n    statusText: function () {\n      return this.online ? \"Online\" : \"Offline\";\n    }\n  }\n}\n</script>\n",
     "storeOutMessages": true,
@@ -1505,7 +1508,7 @@
     "group": "6dd2fb88d99ba040",
     "order": 4,
     "width": 5,
-    "height": 2,
+    "height": 1,
     "name": "",
     "label": "Updated Last: ",
     "layout": "row-left",
@@ -1551,7 +1554,7 @@
     "width": 0,
     "height": 0,
     "head": "",
-    "format": ".weather-status {\n  display: flex;\n  align-items: center;\n  gap: 8px;\n  min-height: 32px;\n}\n.weather-led {\n  display: inline-block;\n  width: 15px;\n  height: 15px;\n  border-radius: 50%;\n  background: #666666;\n}\n.weather-led.on { background: #008000; }\n.weather-led.off { background: #ff0000; }\n.weather-status-label {\n  color: #eeeeee;\n  font-size: 1.1em;\n}\n.nrdb-ui-text .nrdb-ui-text-value {\n  color: #eeeeee;\n}\n.nrdb-ui-group { margin-bottom: 4px; }\n",
+    "format": ".weather-status {\n  display: flex;\n  align-items: center;\n  gap: 8px;\n  min-height: 32px;\n}\n.weather-led {\n  display: inline-block;\n  width: 15px;\n  height: 15px;\n  border-radius: 50%;\n  background: #666666;\n}\n.weather-led.on { background: #008000; }\n.weather-led.off { background: #ff0000; }\n.weather-status-label {\n  color: #eeeeee;\n  font-size: 1.1em;\n}\n.nrdb-ui-text .nrdb-ui-text-value {\n  color: #eeeeee;\n}\n.nrdb-ui-group { margin-bottom: 4px; }\n\n/* Outside Weather: less space below the pane title */\n#nrdb-ui-group-c8f1a4d70e2b3956 .v-card-item {\n  padding-top: 6px;\n  padding-bottom: 2px;\n}\n#nrdb-ui-group-c8f1a4d70e2b3956 > .v-card > .v-card-text {\n  padding-bottom: 8px;\n}\n/* Outside Weather: pull the daily forecast up toward the row above.\n   The forecast widget keeps its 3-row height so wrapped phone text is not clipped. */\n#nrdb-ui-widget-3b4e7180d5f602c9 .forecast-stack {\n  justify-content: flex-start;\n  padding-top: 0;\n  margin-top: -6px;\n}\n/* Weather Data: tighter gaps and less empty room around the text rows */\n#nrdb-ui-group-6dd2fb88d99ba040 .nrdb-layout-group--grid {\n  gap: 6px;\n}\n#nrdb-ui-group-6dd2fb88d99ba040 .v-card-item {\n  padding-top: 6px;\n  padding-bottom: 2px;\n}\n#nrdb-ui-group-6dd2fb88d99ba040 > .v-card > .v-card-text {\n  padding-bottom: 8px;\n}\n",
     "storeOutMessages": true,
     "passthru": true,
     "resendOnRefresh": true,
@@ -1713,7 +1716,7 @@
     "group": "6dd2fb88d99ba040",
     "order": 6,
     "width": 6,
-    "height": 3,
+    "height": 1,
     "name": "",
     "label": "Indoor Humidity",
     "layout": "row-center",
@@ -1888,7 +1891,7 @@
     "group": "6dd2fb88d99ba040",
     "order": 7,
     "width": 6,
-    "height": 3,
+    "height": 1,
     "name": "",
     "label": "Indoor Updated Last",
     "layout": "row-left",
@@ -1969,7 +1972,7 @@
         "vt": "str"
       }
     ],
-    "repeat": "1800",
+    "repeat": "600",
     "crontab": "",
     "once": true,
     "onceDelay": 1,
@@ -1982,7 +1985,7 @@
       [
         "e0f3c6d92a4b5178",
         "b1d4e7a02c5f8396",
-        "c2e5f8b13d6094a7"
+        "e7c3a91d5b204f68"
       ]
     ]
   },
@@ -2575,6 +2578,25 @@
     "wires": [
       [
         "a6c93cf570a4d8eb"
+      ]
+    ]
+  },
+  {
+    "id": "e7c3a91d5b204f68",
+    "type": "function",
+    "z": "e957afae9c5319c9",
+    "name": "Limit Pollen Lookups",
+    "func": "// Pollen.com updates about once a day, so look it up at most every 2 hours\n// even though the weather poll now runs every 10 minutes.\nvar POLLEN_INTERVAL_MS = 2 * 60 * 60 * 1000;\nvar now = Date.now();\nvar last = context.get(\"lastPollenLookup\");\nif (typeof last === \"number\" && now - last < POLLEN_INTERVAL_MS && now >= last) {\n    return null;\n}\ncontext.set(\"lastPollenLookup\", now);\nreturn msg;",
+    "outputs": 1,
+    "noerr": 0,
+    "initialize": "",
+    "finalize": "",
+    "libs": [],
+    "x": 390,
+    "y": 2040,
+    "wires": [
+      [
+        "c2e5f8b13d6094a7"
       ]
     ]
   },

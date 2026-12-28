@@ -597,7 +597,7 @@ if (
 if (!historyQuery || historyQuery.server !== "b6d92e0a600e272b" || !wiresTo(historyInject, historyQuery.id)) {
   fail("history query is not wired through the WeatherData connection");
 }
-if (!historyFn || historyFn.outputs !== 2 || !wiresTo(historyQuery, historyFn.id)) {
+if (!historyFn || historyFn.outputs !== 3 || !wiresTo(historyQuery, historyFn.id)) {
   fail("history query is not wired to the combined chart history loader");
 }
 if (!wiresTo(historyFn, tempChart.id) || !wiresTo(historyFn, humChart.id)) {
@@ -635,7 +635,7 @@ const historyOut = runFunction(
   },
   {}
 );
-if (!Array.isArray(historyOut) || historyOut.length !== 2) {
+if (!Array.isArray(historyOut) || historyOut.length !== 3) {
   fail("history loader did not emit temperature and humidity replacements");
 }
 if (historyOut[0].action !== "replace" || historyOut[1].action !== "replace") {
@@ -648,6 +648,25 @@ if (historyTempTopics !== "Bedroom,Hallway,Main Floor,Outdoor") {
 const historyHumTopics = historyOut[1].payload.map((point) => point.topic).sort().join(",");
 if (historyHumTopics !== "Indoor,Outdoor") {
   fail("humidity history is missing a combined series: " + historyHumTopics);
+}
+if (
+  !historyOut[2] ||
+  historyOut[2].action !== "replace" ||
+  !Array.isArray(historyOut[2].payload) ||
+  !historyFn.wires[2] ||
+  historyFn.wires[2].indexOf("32b70472627c1f89") === -1
+) {
+  fail("history loader does not replace the Pressure chart with stored pressure readings");
+}
+const pressureChartNode = flow.find((node) => node.id === "32b70472627c1f89");
+if (
+  !pressureChartNode ||
+  pressureChartNode.categoryType !== "property" ||
+  pressureChartNode.xAxisProperty !== "timestamp" ||
+  pressureChartNode.xAxisPropertyType !== "property" ||
+  pressureChartNode.yAxisPropertyType !== "property"
+) {
+  fail("Pressure chart does not read series, time, and value from each history point");
 }
 if (historyOut[0].payload.some((point) => point.timestamp !== 1700000000000 && point.timestamp !== 1700000060000)) {
   fail("temperature history points lost their timestamps");
@@ -742,8 +761,8 @@ const parseWeather = flow.find((node) => node.name === "Parse Open-Meteo");
 const publishWeather = flow.find((node) => node.name === "Publish Outside Weather");
 const weatherMqtt = flow.find((node) => node.name === "Outside Weather MQTT");
 const updateOutside = flow.find((node) => node.name === "Update Outside Weather");
-if (!poll || poll.type !== "inject" || poll.once !== true || String(poll.repeat) !== "1800") {
-  fail("Open-Meteo poll does not run on start and every 30 minutes");
+if (!poll || poll.type !== "inject" || poll.once !== true || String(poll.repeat) !== "600") {
+  fail("Open-Meteo poll does not run on start and every 10 minutes");
 }
 if (!buildUrl || buildUrl.type !== "function" || !wiresTo(poll, buildUrl.id)) {
   fail("Open-Meteo poll is not wired to the URL builder");
@@ -1161,6 +1180,7 @@ const pollOutside = flow.find((node) => node.type === "inject" && node.name === 
 const buildAq = flow.find((node) => node.name === "Build Air Quality URL");
 const aqRequest = flow.find((node) => node.name === "Open-Meteo Air Quality");
 const parseAq = flow.find((node) => node.name === "Parse Air Quality");
+const pollenLimit = flow.find((node) => node.name === "Limit Pollen Lookups");
 const buildPollen = flow.find((node) => node.name === "Build Pollen URL");
 const pollenRequest = flow.find((node) => node.name === "Pollen.com Forecast");
 const parsePollen = flow.find((node) => node.name === "Parse Pollen");
@@ -1172,7 +1192,9 @@ if (
   !wiresTo(buildAq, aqRequest.id) ||
   !wiresTo(aqRequest, parseAq.id) ||
   !wiresTo(parseAq, showAq.id) ||
-  !wiresTo(pollOutside, buildPollen.id) ||
+  !wiresTo(pollOutside, pollenLimit && pollenLimit.id) ||
+  !wiresTo(pollenLimit, buildPollen.id) ||
+  wiresTo(pollOutside, buildPollen.id) ||
   !wiresTo(buildPollen, pollenRequest.id) ||
   !wiresTo(pollenRequest, parsePollen.id) ||
   !wiresTo(parsePollen, showAq.id) ||
@@ -1269,6 +1291,72 @@ for (const node of flow) {
       }
     }
   }
+}
+
+
+const tempChartNode = flow.find((node) => node.id === "109c0ed6bd3eb8b9");
+const humChartNode = flow.find((node) => node.id === "90ba46d7d4d368e5");
+if (!tempChartNode || !humChartNode || !(tempChartNode.pointRadius > 0) || !(humChartNode.pointRadius > 0)) {
+  fail("temperature and humidity charts need visible point markers so a single indoor reading is drawn");
+}
+
+const compactHeights = {
+  "2f9188f163801664": 1,
+  "9217f241bcbdca5a": 1,
+  "e6295c6f83071bd9": 1,
+  "2a6390a3c7415f1d": 1,
+  "ef350cbe64eac9f8": 1,
+  "41ac8a0831d2dbc0": 1,
+};
+for (const [id, height] of Object.entries(compactHeights)) {
+  const widget = flow.find((node) => node.id === id);
+  if (!widget || widget.group !== "6dd2fb88d99ba040" || widget.height !== height) {
+    fail("Weather Data text rows are not compacted: " + id);
+  }
+}
+const siteCss = flow.find((node) => node.id === "c190de61be427174");
+if (
+  !siteCss ||
+  siteCss.templateScope !== "site:style" ||
+  siteCss.format.indexOf("#nrdb-ui-group-c8f1a4d70e2b3956 .v-card-item") === -1 ||
+  siteCss.format.indexOf("#nrdb-ui-widget-3b4e7180d5f602c9 .forecast-stack") === -1 ||
+  siteCss.format.indexOf("#nrdb-ui-group-6dd2fb88d99ba040 .nrdb-layout-group--grid") === -1
+) {
+  fail("site stylesheet does not tighten Outside Weather and Weather Data spacing");
+}
+const forecastHeightWidget = flow.find((node) => node.id === "3b4e7180d5f602c9");
+if (!forecastHeightWidget || forecastHeightWidget.height !== 3) {
+  fail("forecast widget should keep height 3 so wrapped phone text is not clipped");
+}
+
+function runContextFunction(func, msg, store) {
+  const context = {
+    get: function (key) { return store[key]; },
+    set: function (key, value) { store[key] = value; },
+  };
+  const runner = new Function("msg", "context", "node", func);
+  return runner(msg, context, { warn: function () {}, error: function () {} });
+}
+if (!pollenLimit || pollenLimit.type !== "function") {
+  fail("pollen lookup limiter is missing");
+}
+const pollenStore = {};
+const realNow = Date.now;
+let fakeNow = 1_800_000_000_000;
+Date.now = function () { return fakeNow; };
+try {
+  const first = runContextFunction(pollenLimit.func, { payload: 1 }, pollenStore);
+  fakeNow += 10 * 60 * 1000;
+  const tenMinutes = runContextFunction(pollenLimit.func, { payload: 2 }, pollenStore);
+  fakeNow += 109 * 60 * 1000;
+  const beforeTwoHours = runContextFunction(pollenLimit.func, { payload: 3 }, pollenStore);
+  fakeNow += 1 * 60 * 1000;
+  const atTwoHours = runContextFunction(pollenLimit.func, { payload: 4 }, pollenStore);
+  if (!first || tenMinutes !== null || beforeTwoHours !== null || !atTwoHours) {
+    fail("pollen lookups are not limited to once every 2 hours");
+  }
+} finally {
+  Date.now = realNow;
 }
 
 ok("staging weather flow is Dashboard 2.0, view-only, and wired for indoor ingest");
