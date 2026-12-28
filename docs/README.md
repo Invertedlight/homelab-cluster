@@ -34,6 +34,7 @@ Operational guides and migration records for the homelab cluster. Migration reco
 - [Webhook and routine names](webhook-names.md)
 - [Kured reboot grace for NodeDown](node-reboot-alerts.md)
 - [Node-RED flows and palette packages](../apps/base/node-red/README.md)
+- [Home Assistant on skynet](../apps/skynet/home-assistant/README.md)
 - [Home Assistant on vm-staging](../apps/vm-staging/home-assistant/README.md)
 - [Solitaire](../apps/base/solitaire/README.md)
 - [Tower of Hanoi](../apps/base/tower-of-hanoi/README.md)

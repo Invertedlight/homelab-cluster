@@ -4,4 +4,3 @@ metadata:
   name: home-assistant
   labels:
     app.kubernetes.io/name: home-assistant
-    app.kubernetes.io/part-of: vm-staging

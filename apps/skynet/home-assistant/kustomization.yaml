@@ -1,0 +1,9 @@
+# Production Home Assistant on skynet. Owns the Ecobee HomeKit Device pairing,
+# bridges it back to Apple Home, and posts indoor weather every 15 minutes to
+# both production and vm-staging Node-RED.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: home-assistant
+resources:
+  - ../../base/home-assistant/
+  - ingress.yaml
