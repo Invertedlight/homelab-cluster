@@ -8,3 +8,7 @@ spec:
   owner: n8n_james
   cluster:
     name: homelab-postgres
+  permissions:
+    connect:
+      - name: backup
+        type: grant

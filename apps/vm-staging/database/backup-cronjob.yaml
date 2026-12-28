@@ -2,6 +2,10 @@
 # logical dump at 02:15 America/Chicago: pg_dumpall globals + pg_dump -Fc of
 # every database, verified with pg_restore --list, kept 14 days on a
 # local-path-workers volume (not off-cluster).
+# The job dumps every non-template database as role backup. That role is in
+# pg_read_all_data and still needs CONNECT on each database. Database CRs
+# grant CONNECT to backup. A database created outside those CRs must grant
+# CONNECT too, or pg_dump fails with "permission denied for database".
 # Restore: docs/homelab-postgres.md#backups
 apiVersion: batch/v1
 kind: CronJob

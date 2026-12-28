@@ -1,0 +1,19 @@
+# bootstrap.initdb creates database linkding. This Database CR adopts it so
+# CloudNativePG can keep CONNECT for the logical-dump role `backup`. A cluster
+# bootstrapped with operator 1.31 revokes CONNECT from PUBLIC on that
+# application database.
+apiVersion: postgresql.cnpg.io/v1
+kind: Database
+metadata:
+  name: linkding
+  namespace: database
+spec:
+  cluster:
+    name: homelab-postgres
+  name: linkding
+  owner: linkding
+  ensure: present
+  permissions:
+    connect:
+      - name: backup
+        type: grant

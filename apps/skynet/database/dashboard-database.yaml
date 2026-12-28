@@ -9,3 +9,7 @@ spec:
   name: dashboard
   owner: dashboard
   ensure: present
+  permissions:
+    connect:
+      - name: backup
+        type: grant

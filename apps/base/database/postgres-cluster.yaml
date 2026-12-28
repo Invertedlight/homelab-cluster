@@ -55,6 +55,8 @@ spec:
         passwordSecret:
           name: homelab-postgres-n8n-james
       # Read-only role for the nightly logical backup CronJob.
+      # pg_read_all_data does not include CONNECT. Each dumped database
+      # grants CONNECT to backup through its Database CR.
       - name: backup
         ensure: present
         login: true
