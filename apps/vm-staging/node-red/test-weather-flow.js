@@ -1,5 +1,6 @@
 // Validates the vm-staging Dashboard 2.0 weather flow overlay: same indoor ingest
-// and palette as the base, with Temperature chart sub-ticks removed.
+// and palette as the base, with Temperature, Humidity, and Pressure chart
+// major ticks tightened and sub-ticks removed.
 "use strict";
 
 const fs = require("fs");
@@ -1369,21 +1370,31 @@ function temperatureTickSources(nodes) {
 const stagingTicks = temperatureTickSources(flow);
 if (
   stagingTicks.history.indexOf("interval: 5") === -1 ||
+  stagingTicks.history.indexOf("Humidity chart: 5% major ticks") === -1 ||
   stagingTicks.history.indexOf("minorTick: { show: false }") === -1 ||
   stagingTicks.history.indexOf("minorSplitLine: { show: false }") === -1 ||
-  stagingTicks.history.indexOf("interval: 1") !== -1
+  stagingTicks.history.indexOf("1-degree sub-ticks") === -1
 ) {
-  fail("staging history loader still draws 1-degree Temperature sub-ticks");
+  fail("staging history loader does not draw 5-degree Temperature ticks without sub-ticks");
+}
+if (
+  stagingTicks.history.indexOf("Pressure chart: keep 1 hPa divisions") === -1 ||
+  stagingTicks.history.indexOf("interval: 1") === -1 ||
+  stagingTicks.history.indexOf("minSpan = 10") === -1
+) {
+  fail("staging history loader does not keep 1-unit Pressure ticks with tightened spacing");
 }
 if (
   stagingTicks.forecast.indexOf("interval: 5") === -1 ||
   stagingTicks.forecast.indexOf("interval !== 5") === -1 ||
+  stagingTicks.forecast.indexOf("HUM =") === -1 ||
+  stagingTicks.forecast.indexOf("PRESS =") === -1 ||
+  stagingTicks.forecast.indexOf("interval: 1") === -1 ||
+  stagingTicks.forecast.indexOf("interval !== 1") === -1 ||
   stagingTicks.forecast.indexOf("minorTick: { show: false }") === -1 ||
-  stagingTicks.forecast.indexOf("minorSplitLine: { show: false }") === -1 ||
-  stagingTicks.forecast.indexOf("interval: 1") !== -1 ||
-  stagingTicks.forecast.indexOf("interval !== 1") !== -1
+  stagingTicks.forecast.indexOf("minorSplitLine: { show: false }") === -1
 ) {
-  fail("staging forecast template still reapplies 1-degree Temperature sub-ticks");
+  fail("staging forecast template does not reapply Humidity 5% ticks and Pressure 1-unit ticks");
 }
 if (
   !historyOut[0] ||
@@ -1395,6 +1406,50 @@ if (
   historyOut[0].ui_update.chartOptions.yAxis.minorTick.show !== false
 ) {
   fail("staging temperature history replace does not set 5-degree ticks without sub-ticks");
+}
+if (
+  !historyOut[1] ||
+  !historyOut[1].ui_update ||
+  !historyOut[1].ui_update.chartOptions ||
+  !historyOut[1].ui_update.chartOptions.yAxis ||
+  historyOut[1].ui_update.chartOptions.yAxis.interval !== 5 ||
+  historyOut[1].ui_update.chartOptions.yAxis.min !== 20 ||
+  historyOut[1].ui_update.chartOptions.yAxis.max !== 40 ||
+  !historyOut[1].ui_update.chartOptions.yAxis.minorTick ||
+  historyOut[1].ui_update.chartOptions.yAxis.minorTick.show !== false ||
+  !historyOut[1].ui_update.chartOptions.yAxis.minorSplitLine ||
+  historyOut[1].ui_update.chartOptions.yAxis.minorSplitLine.show !== false
+) {
+  fail("staging humidity history replace does not set 5% ticks snapped to 20-40 without sub-ticks");
+}
+
+const pressureHistoryOut = runFunction(
+  historyFn.func,
+  {
+    payload: {
+      rows: [
+        { timestamp: 1700000000000, pressure: 1008.4 },
+        { timestamp: 1700000060000, pressure: 1011.2 },
+      ],
+    },
+  },
+  {}
+);
+if (
+  !pressureHistoryOut ||
+  !pressureHistoryOut[2] ||
+  !pressureHistoryOut[2].ui_update ||
+  !pressureHistoryOut[2].ui_update.chartOptions ||
+  !pressureHistoryOut[2].ui_update.chartOptions.yAxis ||
+  pressureHistoryOut[2].ui_update.chartOptions.yAxis.interval !== 1 ||
+  pressureHistoryOut[2].ui_update.chartOptions.yAxis.min !== 1005 ||
+  pressureHistoryOut[2].ui_update.chartOptions.yAxis.max !== 1015 ||
+  !pressureHistoryOut[2].ui_update.chartOptions.yAxis.minorTick ||
+  pressureHistoryOut[2].ui_update.chartOptions.yAxis.minorTick.show !== false ||
+  !pressureHistoryOut[2].ui_update.chartOptions.yAxis.minorSplitLine ||
+  pressureHistoryOut[2].ui_update.chartOptions.yAxis.minorSplitLine.show !== false
+) {
+  fail("staging pressure history replace does not keep 1-unit ticks across a tightened 10 hPa span");
 }
 
 const baseTicks = temperatureTickSources(baseFlow);
@@ -1409,5 +1464,5 @@ if (JSON.stringify(baseFlow) === JSON.stringify(flow)) {
   fail("staging weather flow overlay is identical to the base flow");
 }
 
-ok("staging weather flow is Dashboard 2.0, view-only, wired for indoor ingest, and omits Temperature sub-ticks");
+ok("staging weather flow is Dashboard 2.0, view-only, wired for indoor ingest, and uses tightened Temperature, Humidity, and Pressure grids");
 console.log("staging weather flow checks passed");

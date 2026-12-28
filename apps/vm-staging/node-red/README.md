@@ -7,9 +7,9 @@ Staging overlay for `apps/base/node-red`.
 | `ingress.yaml` | `node-red-staging.jameshomelab.org` |
 | `node-red-admin-secret.yaml` | SOPS-encrypted staging admin credentials |
 | `kustomization.yaml` | Staging `local-path-workers` PVC, scheduling, resources, image pin, and weather-flow override |
-| `flows/weather-flow.json` | Staging copy of the weather flow. Same Dashboard 2.0 page as the base export, except the Temperature chart draws Y ticks and gridlines every 5 °F and omits the unlabeled 1 °F sub-ticks. |
+| `flows/weather-flow.json` | Staging copy of the weather flow. Same Dashboard 2.0 page as the base export, except the Temperature chart draws Y ticks and gridlines every 5 °F, the Humidity chart uses 5% divisions, and the Pressure chart keeps 1 hPa divisions with a tighter Y span. All three omit unlabeled sub-ticks. |
 
-The palette (`apps/base/node-red/palette/package.json`) and Dashboard 2.0 auth settings are inherited from `apps/base/node-red`. The staging `configMapGenerator` merge replaces only `weather-flow.json` in the gitops ConfigMap. Production (`apps/skynet/node-red`) still consumes `apps/base/node-red/flows/weather-flow.json`, which keeps a Y tick and gridline every 1 °F with labels every 5 °F.
+The palette (`apps/base/node-red/palette/package.json`) and Dashboard 2.0 auth settings are inherited from `apps/base/node-red`. The staging `configMapGenerator` merge replaces only `weather-flow.json` in the gitops ConfigMap. Production (`apps/skynet/node-red`) still consumes `apps/base/node-red/flows/weather-flow.json`, which keeps a Y tick and gridline every 1 °F with labels every 5 °F, and leaves Humidity and Pressure on the dashboard auto ticks.
 
 Anonymous visitors of `https://node-red-staging.jameshomelab.org/ui` can load
 Weather Data and see the gauges, text, status LED, and charts. Widget writes
