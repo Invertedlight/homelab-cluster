@@ -135,12 +135,12 @@ template:
           {% endif %}
 
 automation:
-  - id: post_indoor_weather_every_30_minutes
+  - id: post_indoor_weather_every_15_minutes
     alias: Post indoor weather to Node-RED
     mode: single
     triggers:
       - trigger: time_pattern
-        minutes: "/30"
+        minutes: "/15"
     conditions:
       - condition: template
         value_template: >

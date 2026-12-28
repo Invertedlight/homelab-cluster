@@ -761,8 +761,8 @@ const parseWeather = flow.find((node) => node.name === "Parse Open-Meteo");
 const publishWeather = flow.find((node) => node.name === "Publish Outside Weather");
 const weatherMqtt = flow.find((node) => node.name === "Outside Weather MQTT");
 const updateOutside = flow.find((node) => node.name === "Update Outside Weather");
-if (!poll || poll.type !== "inject" || poll.once !== true || String(poll.repeat) !== "600") {
-  fail("Open-Meteo poll does not run on start and every 10 minutes");
+if (!poll || poll.type !== "inject" || poll.once !== true || String(poll.repeat) !== "900") {
+  fail("Open-Meteo poll does not run on start and every 15 minutes");
 }
 if (!buildUrl || buildUrl.type !== "function" || !wiresTo(poll, buildUrl.id)) {
   fail("Open-Meteo poll is not wired to the URL builder");

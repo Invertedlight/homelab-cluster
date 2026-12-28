@@ -1,5 +1,5 @@
 # Staging-only Home Assistant for Ecobee HomeKit Device pairing,
-# HomeKit Bridge back to Apple Home, and 30-minute indoor weather POSTs
+# HomeKit Bridge back to Apple Home, and 15-minute indoor weather POSTs
 # to vm-staging Node-RED. Production apps/skynet does not list this directory.
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization

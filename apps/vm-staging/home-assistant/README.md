@@ -2,7 +2,7 @@
 
 This directory is staging-only. Flux applies it from `apps/vm-staging`. Production `apps/skynet` and `apps/base` do not include it. It replaces the standalone `ecobee-homekit` collector from PR #359.
 
-Home Assistant pairs the Ecobee over LAN with **HomeKit Device**, bridges the thermostat and room sensors back to Apple Home with **HomeKit Bridge**, and `POST`s indoor readings to staging Node-RED every 30 minutes:
+Home Assistant pairs the Ecobee over LAN with **HomeKit Device**, bridges the thermostat and room sensors back to Apple Home with **HomeKit Bridge**, and `POST`s indoor readings to staging Node-RED every 15 minutes:
 
 ```json
 {
@@ -41,7 +41,7 @@ kubectl -n home-assistant create secret generic home-assistant-secrets \
 unset NODE_RED_USER NODE_RED_PASSWORD
 ```
 
-The example file `home-assistant-secrets.example.yaml` is not applied. The Deployment treats the Secret as optional so Flux can start the pod before the Secret exists. Until the keys are present, the 30-minute automation cannot authenticate to Node-RED.
+The example file `home-assistant-secrets.example.yaml` is not applied. The Deployment treats the Secret as optional so Flux can start the pod before the Secret exists. Until the keys are present, the 15-minute automation cannot authenticate to Node-RED.
 
 On Cloudflare tunnel `vm-staging`, add all of the following for `home-assistant-staging.jameshomelab.org` (this repo does not record those objects):
 
@@ -85,9 +85,9 @@ Do not put the pairing code in Git, chat, or a Secret. After pairing, confirm se
 
 The Ecobee then appears in Apple Home through Home Assistant. Keep Home Assistant running; Apple Home talks to the bridge, and the bridge talks to the thermostat.
 
-## 5. Verify the 30-minute Node-RED POST
+## 5. Verify the 15-minute Node-RED POST
 
-The automation **Post indoor weather to Node-RED** runs at minute 0 and 30. After pairing, run it once from **Settings → Automations**, or wait for the next half hour.
+The automation **Post indoor weather to Node-RED** runs every 15 minutes, at minutes 0, 15, 30, and 45. After pairing, run it once from **Settings → Automations**, or wait for the next quarter hour.
 
 Confirm staging Node-RED received the POST:
 
