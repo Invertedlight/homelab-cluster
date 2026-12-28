@@ -69,14 +69,3 @@ patches:
 images:
   - name: nodered/node-red
     newTag: "5.0.12-24"
-# Staging copy of the palette list and the indoor-weather flow override.
-# configMapGenerator merge replaces the matching package.json and
-# weather-flow.json keys from the base gitops ConfigMap and leaves every
-# other base key in place. Settings and auth still come from
-# apps/base/node-red. Production does not use this overlay.
-configMapGenerator:
-  - name: node-red-gitops
-    behavior: merge
-    files:
-      - palette/package.json
-      - flows/weather-flow.json
