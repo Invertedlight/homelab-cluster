@@ -1,0 +1,71 @@
+# Production host. TLS is served by the Traefik TLSStore default
+# *.jameshomelab.org certificate. Cloudflare terminates HTTPS on tunnel
+# skynet; the wildcard route already sends *.jameshomelab.org to Traefik.
+#
+# Two Ingresses share the host so the redirect middleware can attach only
+# to Exact /. Traefik applies router.middlewares to every path on one
+# Ingress, so a Prefix / rule would also run the middleware on /ui.
+# The dashboard card comes from the proxy Ingress. Discovery sets the
+# card URL to https://weather.jameshomelab.org, and / then
+# redirects to /ui/weather.
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: weather-root-redirect
+  annotations:
+    traefik.ingress.kubernetes.io/router.middlewares: node-red-weather-root-redirect@kubernetescrd
+spec:
+  ingressClassName: traefik
+  tls:
+    - hosts:
+        - weather.jameshomelab.org
+  rules:
+    - host: weather.jameshomelab.org
+      http:
+        paths:
+          - path: /
+            pathType: Exact
+            backend:
+              service:
+                name: node-red
+                port:
+                  number: 1880
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: weather
+  annotations:
+    dashboard.jameshomelab.org/enable: "true"
+    dashboard.jameshomelab.org/name: "Weather"
+    dashboard.jameshomelab.org/description: "Weather Data dashboard"
+spec:
+  ingressClassName: traefik
+  tls:
+    - hosts:
+        - weather.jameshomelab.org
+  rules:
+    - host: weather.jameshomelab.org
+      http:
+        paths:
+          - path: /ui
+            pathType: Prefix
+            backend:
+              service:
+                name: node-red
+                port:
+                  number: 1880
+          - path: /dashboard/manifest.webmanifest
+            pathType: Exact
+            backend:
+              service:
+                name: node-red
+                port:
+                  number: 1880
+          - path: /node-red-http-login
+            pathType: Exact
+            backend:
+              service:
+                name: node-red
+                port:
+                  number: 1880
