@@ -1345,5 +1345,22 @@ try {
   Date.now = realNow;
 }
 
+const historyTickFn = flow.find((node) => node.id === "b8d2f5c01e3a4967");
+const forecastTickTpl = flow.find((node) => node.id === "3b4e7180d5f602c9");
+if (
+  !historyTickFn ||
+  String(historyTickFn.func).indexOf("interval: 1") === -1 ||
+  String(historyTickFn.func).indexOf("1-degree ticks") === -1
+) {
+  fail("base Temperature history loader no longer draws 1-degree ticks");
+}
+if (
+  !forecastTickTpl ||
+  String(forecastTickTpl.format).indexOf("interval: 1") === -1 ||
+  String(forecastTickTpl.format).indexOf("interval !== 1") === -1
+) {
+  fail("base forecast template no longer reapplies 1-degree Temperature ticks");
+}
+
 ok("base weather flow is Dashboard 2.0, view-only, and wired for indoor ingest");
 console.log("base weather flow checks passed");
