@@ -1,11 +1,22 @@
 # Inhibit sources for a node labeled maintenance=true.
-# Alertmanager routes this alert to the null receiver and uses it as an
-# inhibit source. See the inhibit_rules on the staging kube-prometheus-stack
+# Alertmanager routes these alerts to the null receiver and uses them as
+# inhibit sources. See the inhibit_rules on the staging kube-prometheus-stack
 # HelmRelease and docs/node-maintenance.md.
 #
 # kube-state-metrics exports label_maintenance only because the HelmRelease
 # sets metricLabelsAllowlist to nodes=[maintenance]. The label value must
 # be the string true.
+#
+# keep_firing_for is supported by Prometheus 3.x (kube-prometheus-stack
+# 96.11.0 / Prometheus Operator 0.96). After the label is removed the
+# source stays firing for 15m so restarted pods, scrapes, and Alertmanager
+# can settle without a false SMS.
+#
+# Staging has no Garage. etcd default rules are disabled on this cluster,
+# but ControlPlaneNodeInMaintenance is still installed so a later etcd
+# scrape uses the same inhibit path as skynet.
+# ControlPlaneNodeInMaintenance uses kube_node_role so a renamed control
+# plane does not need a hardcoded hostname list.
 apiVersion: monitoring.coreos.com/v1
 kind: PrometheusRule
 metadata:
@@ -17,13 +28,15 @@ spec:
   groups:
     - name: node-maintenance
       rules:
-        # No `for`: the stock node and DaemonSet alerts wait 10m–15m, so this
-        # source is firing before they notify when the label is applied first.
+        # No `for`: NodeDown waits 2m, so this source must be firing before
+        # cordon or drain. Confirm it in Alertmanager and wait at least 2
+        # minutes after labeling. Staging scrape and evaluation are 60s.
         - alert: NodeInMaintenance
           expr: |
             max by (node) (
               kube_node_labels{job="kube-state-metrics", label_maintenance="true"}
             ) == 1
+          keep_firing_for: 15m
           labels:
             severity: info
           annotations:
@@ -31,6 +44,30 @@ spec:
             description: >-
               Node {{ $labels.node }} has label maintenance=true. This alert
               is routed to the null receiver. It inhibits SMS for alerts that
-              carry the same node label, and for TargetDown, KubePodNotReady,
-              and the DaemonSet scheduling alerts, until the label is removed
-              with kubectl label node {{ $labels.node }} maintenance-.
+              carry the same node label, and for drain, replica, scrape, and
+              monitoring-restart alerts that have no node label, until 15
+              minutes after kubectl label node {{ $labels.node }} maintenance-.
+        - alert: ControlPlaneNodeInMaintenance
+          expr: |
+            (
+              max by (node) (
+                kube_node_labels{job="kube-state-metrics", label_maintenance="true"}
+              ) == 1
+            )
+            and on (node)
+            (
+              max by (node) (
+                kube_node_role{job="kube-state-metrics", role="control-plane"}
+              ) == 1
+            )
+          keep_firing_for: 15m
+          labels:
+            severity: info
+          annotations:
+            summary: Control-plane node {{ $labels.node }} is marked for maintenance
+            description: >-
+              Control-plane node {{ $labels.node }} has label maintenance=true.
+              This alert is routed to the null receiver. It inhibits etcd
+              member and API disruption alerts until 15 minutes after
+              maintenance=true is removed. Worker maintenance does not fire
+              this alert.

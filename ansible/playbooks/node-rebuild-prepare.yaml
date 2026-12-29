@@ -2,6 +2,8 @@
 # Take one skynet node out of the cluster before a disk reinstall.
 # Destructive. Requires -e target_host=<node> and
 # -e confirm_node_rebuild=rebuild-one-node.
+# After labeling maintenance=true the play waits 2 minutes so
+# NodeInMaintenance can reach Alertmanager before cordon and drain.
 #
 # Does not delete PersistentVolumeClaims. Garage pods are left in place unless
 # -e confirm_garage_pod_delete=delete-garage-pod is also set.
@@ -323,6 +325,10 @@
       register: rebuild_maintenance
       changed_when: "'not labeled' not in rebuild_maintenance.stdout"
       failed_when: rebuild_maintenance.rc != 0 and 'NotFound' not in rebuild_maintenance.stderr
+
+    - name: Wait for NodeInMaintenance to reach Alertmanager
+      ansible.builtin.pause:
+        seconds: 120
 
     - name: Cordon the node
       ansible.builtin.command:

@@ -129,7 +129,10 @@ These do not get the grace:
 `maintenance=true` still suppresses `NodeDown` with no time limit and does not
 raise the maintenance-failure page. Leave it off for kured so a stuck reboot
 pages, and so one labeled node does not keep muting the nodeless inhibit
-targets.
+targets. Planned kernel or node work uses that label; the Sunday kured
+cordon must not. After the label is removed, `NodeInMaintenance` keeps
+firing for 15 minutes. That holdover is independent of the kured 10-minute
+`NodeDown` grace.
 
 A timestamp more than 60 seconds in the future is discarded, so a backward
 clock step cannot pin the grace open. If Prometheus or kube-state-metrics is

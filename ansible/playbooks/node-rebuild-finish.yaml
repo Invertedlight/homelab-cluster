@@ -1,7 +1,9 @@
 ---
 # Uncordon one node and remove maintenance=true.
 # Requires -e confirm_node_return=return-one-node and -e target_host=<node>.
-# The node must already be Ready.
+# The node must already be Ready. After uncordon the play waits 5 minutes
+# so pods and monitoring can settle. NodeInMaintenance keep_firing_for
+# continues the inhibit for 15 minutes after the label is removed.
 - name: Return one skynet node to service
   hosts: localhost
   connection: local
@@ -50,6 +52,10 @@
         KUBECONFIG: "{{ skynet_kubeconfig }}"
       register: finish_uncordon
       changed_when: "'already uncordoned' not in finish_uncordon.stdout"
+
+    - name: Wait for workloads and monitoring to settle
+      ansible.builtin.pause:
+        seconds: 300
 
     - name: Remove the maintenance label
       ansible.builtin.command:

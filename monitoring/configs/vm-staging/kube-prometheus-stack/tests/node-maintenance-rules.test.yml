@@ -1,0 +1,76 @@
+# promtool unit tests for vm-staging node-maintenance-alerts.yaml.
+# The runner materializes the PrometheusRule spec as node-maintenance.rules.yml.
+# Series interval is 30s. "1xN" is N+1 samples starting at t=0.
+rule_files:
+  - node-maintenance.rules.yml
+evaluation_interval: 30s
+tests:
+  - interval: 30s
+    input_series:
+      - series: 'kube_node_labels{job="kube-state-metrics",node="staging-wrk-01",label_maintenance="true"}'
+        values: '1x20 0x80'
+      - series: 'kube_node_role{job="kube-state-metrics",node="staging-wrk-01",role="worker"}'
+        values: '1x100'
+    alert_rule_test:
+      - eval_time: 0s
+        alertname: NodeInMaintenance
+        exp_alerts:
+          - exp_labels:
+              node: staging-wrk-01
+              severity: info
+            exp_annotations:
+              summary: Node staging-wrk-01 is marked for maintenance
+              description: 'Node staging-wrk-01 has label maintenance=true. This alert is routed to the null receiver. It inhibits SMS for alerts that carry the same node label, and for drain, replica, scrape, and monitoring-restart alerts that have no node label, until 15 minutes after kubectl label node staging-wrk-01 maintenance-.'
+      - eval_time: 20m
+        alertname: NodeInMaintenance
+        exp_alerts:
+          - exp_labels:
+              node: staging-wrk-01
+              severity: info
+            exp_annotations:
+              summary: Node staging-wrk-01 is marked for maintenance
+              description: 'Node staging-wrk-01 has label maintenance=true. This alert is routed to the null receiver. It inhibits SMS for alerts that carry the same node label, and for drain, replica, scrape, and monitoring-restart alerts that have no node label, until 15 minutes after kubectl label node staging-wrk-01 maintenance-.'
+      - eval_time: 26m
+        alertname: NodeInMaintenance
+        exp_alerts: []
+      - eval_time: 0s
+        alertname: ControlPlaneNodeInMaintenance
+        exp_alerts: []
+
+  - interval: 30s
+    input_series:
+      - series: 'kube_node_labels{job="kube-state-metrics",node="staging-cp-01",label_maintenance="true"}'
+        values: '1x20 0x80'
+      - series: 'kube_node_role{job="kube-state-metrics",node="staging-cp-01",role="control-plane"}'
+        values: '1x100'
+    alert_rule_test:
+      - eval_time: 0s
+        alertname: ControlPlaneNodeInMaintenance
+        exp_alerts:
+          - exp_labels:
+              node: staging-cp-01
+              severity: info
+            exp_annotations:
+              summary: Control-plane node staging-cp-01 is marked for maintenance
+              description: 'Control-plane node staging-cp-01 has label maintenance=true. This alert is routed to the null receiver. It inhibits etcd member and API disruption alerts until 15 minutes after maintenance=true is removed. Worker maintenance does not fire this alert.'
+      - eval_time: 20m
+        alertname: ControlPlaneNodeInMaintenance
+        exp_alerts:
+          - exp_labels:
+              node: staging-cp-01
+              severity: info
+            exp_annotations:
+              summary: Control-plane node staging-cp-01 is marked for maintenance
+              description: 'Control-plane node staging-cp-01 has label maintenance=true. This alert is routed to the null receiver. It inhibits etcd member and API disruption alerts until 15 minutes after maintenance=true is removed. Worker maintenance does not fire this alert.'
+      - eval_time: 26m
+        alertname: ControlPlaneNodeInMaintenance
+        exp_alerts: []
+
+  - interval: 30s
+    input_series:
+      - series: 'kube_node_labels{job="kube-state-metrics",node="staging-wrk-02",label_maintenance="false"}'
+        values: '1x10'
+    alert_rule_test:
+      - eval_time: 1m
+        alertname: NodeInMaintenance
+        exp_alerts: []

@@ -26,7 +26,7 @@ The API certificate includes the virtual address and all three control-plane ser
 
 ## Node maintenance and SMS
 
-Before cordon, drain, or powering a node off, set the node label `maintenance=true` so Alertmanager inhibits the node-down texts. Remove the label only after the node is Ready. The full mark, drain, work, uncordon, unmark sequence, the alert list, and the Mac mini helper `~/bin/maint-silence.sh` are in [node-maintenance.md](node-maintenance.md).
+Before cordon, drain, or powering a node off, set the node label `maintenance=true` so Alertmanager inhibits the planned-maintenance texts. Confirm `NodeInMaintenance` is firing, wait at least 2 minutes, then cordon and drain. After the node is Ready, uncordon, wait at least 5 minutes for pods and monitoring to settle, then remove the label. Inhibition continues for 15 minutes after the label is gone. The same rules apply on skynet and vm-staging. The full mark, drain, work, uncordon, unmark sequence, the alert list, and the Mac mini helper `~/bin/maint-silence.sh` are in [node-maintenance.md](node-maintenance.md).
 
 ## Worker replacement procedure (used 2026-10-04 for skynet-wrk-02)
 
@@ -35,7 +35,7 @@ The next rebuild of one node is [node-rebuild.md](node-rebuild.md). That procedu
 Old `skynet-wrk-02` (laptop, MAC `C8:2A:14:02:91:23`) became `skynet-wrk-04` at `192.168.68.114`; new hardware (MAC `C4:65:16:1B:33:9E`, NIC `eno1`, 238 GB NVMe) took `skynet-wrk-02` at `192.168.68.112`. Nodes keep DHCP; the address comes from the Deco reservation.
 
 1. Longhorn: set the Longhorn node `allowScheduling=false`, `evictionRequested=true`; wait until it holds zero replicas and every volume has 3 replicas elsewhere.
-2. Label the node `maintenance=true` ([node maintenance](node-maintenance.md)), then `kubectl cordon` and `kubectl drain --ignore-daemonsets --delete-emptydir-data`. Remove the label after the node is Ready again, or when the node object has been deleted if it is not coming back.
+2. Label the node `maintenance=true` ([node maintenance](node-maintenance.md)), confirm `NodeInMaintenance` is firing, wait at least 2 minutes, then `kubectl cordon` and `kubectl drain --ignore-daemonsets --delete-emptydir-data`. After the node is Ready, uncordon, wait at least 5 minutes, then remove the label. If the node object has been deleted and is not coming back, remove the label from the replacement only after that node is Ready and settled.
 3. On the old host: back up `/etc/rancher/k3s`, run `k3s-agent-uninstall.sh`, then `kubectl delete node <name>` (k3s removes the node-password secret; Longhorn removes its node record). Move `/var/lib/longhorn` aside.
 4. Rename (`hostnamectl`, `/etc/hosts`), change the Deco reservation (remove old MAC entry, add MAC to the new address), renew DHCP, add AdGuard rewrite and PTR rule.
 5. Rejoin: restore `node-token` and the resolv drop-in (or run `ansible/playbooks/k3s-upstream-resolv.yaml`), then `curl -sfL https://get.k3s.io | INSTALL_K3S_VERSION=v1.36.8+k3s1 K3S_URL=https://192.168.68.40:6443 K3S_TOKEN_FILE=/etc/rancher/k3s/node-token sh -s - agent --node-name <name>`.
@@ -81,13 +81,13 @@ Run these after Flux reconciles `infrastructure-controller`. Do not `kubectl app
 
 ### Failover test
 
-Stop one K3s server only. Embedded etcd needs two of three members. Label the node first. `maintenance=true` mutes the node-down texts and does not mute etcd member alerts, so expect that page. The Mac mini helper `~/bin/maint-silence.sh` can cover the etcd alert for the window. Details are in [node-maintenance.md](node-maintenance.md).
+Stop one K3s server only. Embedded etcd needs two of three members. Label the node first, confirm `ControlPlaneNodeInMaintenance` is firing, and wait at least 2 minutes. `maintenance=true` on a control-plane node mutes the node-down texts and the etcd member and API disruption alerts listed in [node-maintenance.md](node-maintenance.md). The Mac mini helper `~/bin/maint-silence.sh` can still cover an alert those inhibit rules do not list.
 
 1. Record the lease holder. Start the `readyz` probe above.
 2. On that node: `sudo systemctl stop k3s`. Do not stop containerd. The kube-vip shim is expected to keep running. That is the case this change fixes.
 3. Within about 15 seconds (`vip_leaseduration=15`, `vip_renewdeadline=10`, `vip_retryperiod=2`) another control plane must hold `plndr-cp-lock`, `192.168.68.40/32` must leave the stopped node's `eno1`, and `https://192.168.68.40:6443/readyz` must return 200. Record the gap. The shim on the stopped node must not still be the lease holder.
 4. `sudo systemctl start k3s`. Wait until the node is Ready and its kube-vip pod is Ready. The lease stays with a node whose apiserver is up. It does not have to move back.
-5. Remove the `maintenance` label. Confirm etcd and the API probe are healthy, then clear any silence.
+5. Wait until the node is Ready, uncordon if it was cordoned, wait at least 5 minutes, then remove the `maintenance` label. Confirm etcd and the API probe are healthy, then clear any silence.
 
 Revert the Git commit to roll back. Flux uses the same `maxUnavailable: 1` strategy. The VIP can move again, and leader election returns to the in-cluster token.
 

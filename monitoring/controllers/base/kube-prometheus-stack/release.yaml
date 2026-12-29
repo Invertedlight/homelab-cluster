@@ -171,10 +171,16 @@ spec:
         secrets:
           - alertmanager-to-cursor-sms-routine-webhook
       config:
+        # Hold firing alerts across a Prometheus or Alertmanager restart
+        # during drain. Chart default is 5m, which is shorter than a Longhorn
+        # volume reattach plus scrape recovery. Alertmanager 0.35 reads this
+        # under global, not as a top-level or route field.
+        global:
+          resolve_timeout: 10m
         # Setting inhibit_rules replaces the chart default list, so the four
         # chart rules are copied here unchanged. Maintenance rules are added
-        # below them. group_by, group_wait, group_interval, repeat_interval,
-        # and send_resolved are unchanged.
+        # below them. Default group_wait stays 30s so a real page is not
+        # delayed. NodeInMaintenance keep_firing_for is 15m.
         inhibit_rules:
           - source_matchers:
               - 'severity = critical'
@@ -205,16 +211,24 @@ spec:
           - source_matchers:
               - 'alertname = NodeInMaintenance'
             target_matchers:
-              - 'alertname !~ "NodeInMaintenance|GarageNodeInMaintenance"'
+              - 'alertname !~ "NodeInMaintenance|GarageNodeInMaintenance|ControlPlaneNodeInMaintenance"'
             equal:
               - node
           # No node label. One marked node mutes these names for the whole cluster
-          # until the label is removed. KubeDaemonSetNotScheduled is the same
-          # DaemonSet failure mode as MisScheduled and RolloutStuck.
+          # until 15m after the label is removed. Includes drain replica and
+          # container-waiting alerts, FluxControllerDown, and monitoring-stack
+          # restart alerts that fired during the vm-staging rolling upgrade.
           - source_matchers:
               - 'alertname = NodeInMaintenance'
             target_matchers:
-              - 'alertname =~ "TargetDown|KubeDaemonSetMisScheduled|KubeDaemonSetRolloutStuck|KubeDaemonSetNotScheduled|KubePodNotReady"'
+              - 'alertname =~ "TargetDown|KubeDaemonSetMisScheduled|KubeDaemonSetRolloutStuck|KubeDaemonSetNotScheduled|KubePodNotReady|KubePodCrashLooping|KubeDeploymentGenerationMismatch|KubeDeploymentReplicasMismatch|KubeDeploymentRolloutStuck|KubeStatefulSetReplicasMismatch|KubeStatefulSetGenerationMismatch|KubeStatefulSetUpdateNotRolledOut|KubeContainerWaiting|KubeHpaReplicasMismatch|KubePdbNotEnoughHealthyPods|FluxControllerDown|PrometheusNotConnectedToAlertmanagers|PrometheusErrorSendingAlertsToSomeAlertmanagers|PrometheusErrorSendingAlertsToAnyAlertmanager|PrometheusNotificationQueueRunningFull|PrometheusMissingRuleEvaluations|AlertmanagerFailedToSendAlerts|AlertmanagerClusterFailedToSendAlerts|AlertmanagerClusterDown|AlertmanagerClusterCrashlooping|ConfigReloaderSidecarErrors"'
+          # etcd and API disruption alerts have no Kubernetes node label.
+          # Mute them only while a control-plane node is marked, so worker
+          # maintenance still pages a real etcd or API failure.
+          - source_matchers:
+              - 'alertname = ControlPlaneNodeInMaintenance'
+            target_matchers:
+              - 'alertname =~ "etcdMembersDown|etcdInsufficientMembers|etcdNoLeader|etcdHighNumberOfLeaderChanges|etcdMemberCommunicationSlow|etcdHighNumberOfFailedProposals|etcdHighNumberOfFailedGRPCRequests|etcdGRPCRequestsSlow|KubeClientErrors|KubeAPIDown|KubeAPIInstanceUnreachable|KubeAggregatedAPIDown|KubeAggregatedAPIErrors"'
           # Garage is pinned to skynet-wrk-02/03/04. Mute its nodeless alerts only
           # while one of those nodes is marked, not during maintenance of any node.
           - source_matchers:
@@ -250,10 +264,11 @@ spec:
               group_interval: 1m
               repeat_interval: 30m
             # Watchdog and InfoInhibitor are always firing; keep them off the phone.
-            # NodeInMaintenance and GarageNodeInMaintenance are inhibit sources only.
+            # NodeInMaintenance, GarageNodeInMaintenance, and
+            # ControlPlaneNodeInMaintenance are inhibit sources only.
             - receiver: "null"
               matchers:
-                - alertname =~ "Watchdog|InfoInhibitor|NodeInMaintenance|GarageNodeInMaintenance"
+                - alertname =~ "Watchdog|InfoInhibitor|NodeInMaintenance|GarageNodeInMaintenance|ControlPlaneNodeInMaintenance"
         receivers:
           - name: "null"
           - name: sms

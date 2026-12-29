@@ -35,9 +35,12 @@ These Secret object names already match what is applied on the cluster.
 A later change that only updates SOPS ciphertext or unencrypted comments
 should not rename the live objects. On skynet, Alertmanager still loses
 in-memory silences if its pod restarts, because it has no persistent
-storage. For any apply that might restart it, run `~/bin/maint-silence.sh`
-first, including the cluster-wide
+storage. For any apply that might restart it outside a labeled node
+maintenance window, run `~/bin/maint-silence.sh` first, including the
+cluster-wide
 `KubePodNotReady|KubeContainerWaiting|KubeDeploymentReplicasMismatch`
-matcher, and expire the silences after the pod is healthy. Staging
-Alertmanager uses a 2Gi local-path-workers PVC so silences survive a
+matcher, and expire the silences after the pod is healthy. During planned
+node maintenance, `maintenance=true` already inhibits those names, and
+`global.resolve_timeout` plus `keep_firing_for` cover the Alertmanager restart.
+Staging Alertmanager uses a 2Gi local-path-workers PVC so silences survive a
 restart. `maint-silence.sh` is production-only.

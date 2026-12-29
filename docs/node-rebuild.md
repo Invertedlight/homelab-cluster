@@ -90,7 +90,7 @@ Check the kubeconfig without calling the API:
 ansible-playbook -i ansible/inventory/hosts.yaml ansible/playbooks/kubeconfig-check.yaml
 ```
 
-1. Prepare the live node. This evicts Longhorn, labels `maintenance=true`, cordons, drains, backs up `/etc/rancher/k3s` to `/var/backups/` on that node, runs the k3s uninstall script, removes the etcd member when the node is a control plane, and deletes the node object.
+1. Prepare the live node. This evicts Longhorn, labels `maintenance=true`, waits 2 minutes for `NodeInMaintenance` to reach Alertmanager, cordons, drains, backs up `/etc/rancher/k3s` to `/var/backups/` on that node, runs the k3s uninstall script, removes the etcd member when the node is a control plane, and deletes the node object.
 
 ```zsh
 confirm_node_rebuild=rebuild-one-node scripts/node-rebuild.zsh prepare skynet-wrk-01
@@ -129,7 +129,7 @@ After the node is Ready the playbook sets `node.longhorn.io/create-default-disk=
 scripts/node-rebuild.zsh packages skynet-wrk-01
 ```
 
-6. Uncordon and remove `maintenance=true`.
+6. Uncordon, wait 5 minutes for workloads and monitoring to settle, then remove `maintenance=true`. Inhibition continues for 15 minutes after the label is gone. See [node-maintenance.md](node-maintenance.md).
 
 ```zsh
 confirm_node_return=return-one-node scripts/node-rebuild.zsh finish skynet-wrk-01
