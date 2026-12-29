@@ -51,4 +51,4 @@ patches:
 # follow the base again. See docs/plans/vm-staging-apps.md.
 images:
   - name: ghcr.io/invertedlight/tower-of-hanoi
-    newTag: "0.1.0"
+    newTag: "0.2.0"
