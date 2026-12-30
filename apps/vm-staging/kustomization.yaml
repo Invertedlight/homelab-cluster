@@ -21,3 +21,4 @@ resources:
   - home-assistant
   - solitaire
   - tower-of-hanoi
+  - proxmox-staging

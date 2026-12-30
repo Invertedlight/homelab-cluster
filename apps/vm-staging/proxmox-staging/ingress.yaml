@@ -1,0 +1,26 @@
+# Single-level staging host. No TLS block: Cloudflare terminates HTTPS on
+# tunnel vm-staging. Create the tunnel route, proxied CNAME, and James-only
+# Access application for proxmox-staging.jameshomelab.org before this
+# Ingress is merged.
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: proxmox-staging
+  annotations:
+    dashboard.jameshomelab.org/enable: "true"
+    dashboard.jameshomelab.org/name: "Proxmox (staging)"
+    dashboard.jameshomelab.org/description: "Staging VM host"
+    dashboard.jameshomelab.org/icon: "https://cdn.jsdelivr.net/gh/homarr-labs/dashboard-icons/png/proxmox.png"
+spec:
+  ingressClassName: traefik
+  rules:
+    - host: proxmox-staging.jameshomelab.org
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: proxmox-staging
+                port:
+                  number: 8006
