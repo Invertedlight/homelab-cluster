@@ -1,9 +1,7 @@
 # Static PWA from Invertedlight/games (tower-of-hanoi/). nginx-unprivileged
 # listens on 8080 as UID 101. GET /healthz returns 200. No volume, no Secret.
-# ghcr.io/invertedlight/tower-of-hanoi is published from that private repo, so
-# the package is private until visibility is changed. Create dockerconfigjson
-# Secret ghcr-pull in this namespace before Flux applies the Deployment.
-# See README.md.
+# ghcr.io/invertedlight/tower-of-hanoi is a public GHCR package. Nodes pull
+# the image without a registry Secret. See README.md.
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -26,8 +24,6 @@ spec:
         options:
           - name: ndots
             value: "2"
-      imagePullSecrets:
-        - name: ghcr-pull
       securityContext:
         runAsNonRoot: true
         runAsUser: 101

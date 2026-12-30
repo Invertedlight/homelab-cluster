@@ -26,4 +26,4 @@ Cloudflare, on tunnel `vm-staging` (not in this repo):
 
 Pinned tag: `ghcr.io/invertedlight/tower-of-hanoi:0.1.0`
 
-The shared image notes are in [apps/base/tower-of-hanoi/README.md](../../base/tower-of-hanoi/README.md). Create pull Secret `ghcr-pull` in this namespace on vm-staging before the Deployment is applied. The example file `ghcr-pull.secret.yaml.example` is not applied.
+The shared image notes are in [apps/base/tower-of-hanoi/README.md](../../base/tower-of-hanoi/README.md).

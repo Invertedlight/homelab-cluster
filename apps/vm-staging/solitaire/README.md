@@ -28,4 +28,4 @@ Pinned tag: `ghcr.io/invertedlight/solitaire:0.2.0`
 
 The overlay pin matches production in `apps/base/solitaire`. Keep the pin so the next release can still land on staging first.
 
-The shared image notes are in [apps/base/solitaire/README.md](../../base/solitaire/README.md). Create pull Secret `ghcr-pull` in this namespace on vm-staging before the Deployment is applied. The example file `ghcr-pull.secret.yaml.example` is not applied.
+The shared image notes are in [apps/base/solitaire/README.md](../../base/solitaire/README.md).
