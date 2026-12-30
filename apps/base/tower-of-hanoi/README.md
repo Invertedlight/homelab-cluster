@@ -14,9 +14,7 @@ The tag is set on the Deployment and again in this directory's `images:` list, a
 
 `Invertedlight/games` publishes the image. Until tag `0.1.0` is on GHCR, the pod stays in `ImagePullBackOff` and Flux Kustomization `apps` stays unready (`wait: true`).
 
-The games repo is private, so the GHCR package is private by default. Create pull Secret `ghcr-pull` in namespace `tower-of-hanoi` on each cluster before the Deployment is applied. The example files under the overlays are not applied. A PAT with `read:packages` is enough. Do not commit the token.
-
-If the package is later made public, the pull Secret is unused and can be left in place.
+`ghcr.io/invertedlight/tower-of-hanoi` is public on GHCR. Clusters pull the image without a registry Secret in namespace `tower-of-hanoi`.
 
 ## GitHub Actions in Invertedlight/games
 
@@ -26,4 +24,4 @@ The workflow builds `tower-of-hanoi/Dockerfile` with context `tower-of-hanoi/` a
 - `ghcr.io/invertedlight/tower-of-hanoi:latest` on `main`
 - the git SHA tag
 
-`packages: write` on `GITHUB_TOKEN` is enough to publish. After the first push, either keep the package private and create `ghcr-pull`, or set the package visibility to public.
+`packages: write` on `GITHUB_TOKEN` is enough to publish. Keep the GHCR package public so clusters can pull the image without a registry Secret.
