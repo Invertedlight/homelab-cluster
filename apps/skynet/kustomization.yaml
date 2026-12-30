@@ -13,7 +13,6 @@ resources:
   - n8n-sandbox
   - netwatch
   - node-red
-  - proxmox-staging
   - solitaire
   - tower-of-hanoi
 # Soft node spreading for all app Deployments and StatefulSets (skynet only).
