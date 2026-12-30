@@ -81,12 +81,13 @@ spec:
                       - key: app.kubernetes.io/name
                         operator: In
                         values: [prometheus, grafana]
+        # 18Mi in use. CPU request 25m, memory request 64Mi, memory limit 256Mi.
         resources:
           requests:
-            cpu: 10m
+            cpu: 25m
             memory: 64Mi
           limits:
-            memory: 128Mi
+            memory: 256Mi
         # Pin past 0.27.0: it panics when a url_file webhook gets an error reply
         # (prometheus/alertmanager#3798, fixed in 0.28.0 by #3800).
         image:
@@ -443,13 +444,21 @@ spec:
                   - matchExpressions:
                       - key: node-role.kubernetes.io/control-plane
                         operator: DoesNotExist
+      # Chart 96.11.0 maps these values to operator flags
+      # (--config-reloader-*-request/limit). The operator applies the same
+      # flags to the Prometheus and Alertmanager config-reloader sidecars.
+      # Raised from 10m / 20Mi request and 32Mi limit after both sidecars
+      # timed out on port 8080 under disk I/O pressure (TargetDown).
+      # Alertmanager's reloader was already at 31m CPU and 16Mi. CPU limit
+      # stays unset so a reload can burst. skynet leaves this unset and
+      # keeps the operator default (10m CPU and 50Mi memory, request and limit).
       prometheusConfigReloader:
         resources:
           requests:
-            cpu: 10m
-            memory: 20Mi
+            cpu: 50m
+            memory: 64Mi
           limits:
-            memory: 32Mi
+            memory: 128Mi
     prometheus:
       prometheusSpec:
         retention: 7d
@@ -461,12 +470,14 @@ spec:
         # Webhook routine prefixes SMS texts with this label, e.g. [Staging].
         externalLabels:
           cluster: Staging
+        # 665Mi in use against a 512Mi request and 1536Mi limit. 768Mi request
+        # and 2Gi limit fit a 4GiB / 2 vCPU worker with the reloader sidecar.
         resources:
           requests:
-            cpu: 100m
-            memory: 512Mi
+            cpu: 200m
+            memory: 768Mi
           limits:
-            memory: 1536Mi
+            memory: 2Gi
         # Required, not preferred. The 10Gi claim uses local-path-workers so
         # it cannot bind on a 64G control-plane disk.
         affinity:
